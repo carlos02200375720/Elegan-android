@@ -160,9 +160,11 @@ class PruebasRoomCatalogoOfflineTest {
     @Test
     fun `catalogo muestra productos guardados en Room sin conexion y resincroniza en segundo plano al volver la red`(): Unit = runBlocking {
         val context = obtenerContextoPrueba()
+        println("ROOM_OFFLINE_DIAG: antes de crear Room")
         val db = Room.inMemoryDatabaseBuilder(context, EleganDatabase::class.java)
             .allowMainThreadQueries()
             .build()
+        println("ROOM_OFFLINE_DIAG: Room creada")
 
         try {
             val isOffline = AtomicBoolean(false)
@@ -225,6 +227,7 @@ class PruebasRoomCatalogoOfflineTest {
                 apiProvider = { fakeApi },
                 databaseProvider = { db }
             )
+            println("ROOM_OFFLINE_DIAG: antes de sincronizacion inicial Paging")
             val initialSnapshot = collectPagingSnapshot(
                 flow = onlineRepo.observePagedProducts(
                     pageSize = 5,
@@ -235,6 +238,7 @@ class PruebasRoomCatalogoOfflineTest {
                 readyCondition = { items -> items.size == 4 }
             )
             assertEquals(listOf("p1", "p2", "p3", "p4"), initialSnapshot.map { it.id })
+            println("ROOM_OFFLINE_DIAG: sincronizacion inicial completada")
 
             // 2. Simular reinicio de app completamente SIN CONEXIÓN (nuevo RepositorioCatalogo sobre la misma Room DB)
             isOffline.set(true)
@@ -244,7 +248,9 @@ class PruebasRoomCatalogoOfflineTest {
             )
 
             // 2a. Flujo reactivo principal emite de inmediato los productos persistidos con todos sus campos complejos
+            println("ROOM_OFFLINE_DIAG: antes de observeProducts.first offline")
             val persistedList = offlineRepo.observeProducts().first()
+            println("ROOM_OFFLINE_DIAG: observeProducts.first completado")
             assertEquals(4, persistedList.size)
             assertEquals("Traje Milano", persistedList.first().name)
             assertEquals(listOf("M", "L"), persistedList.first().sizes)
@@ -253,6 +259,7 @@ class PruebasRoomCatalogoOfflineTest {
             assertEquals("Envío Express", persistedList.first().shippingMethods.first().name)
 
             // 2b. Paging 3 sirve contenido desde Room incluso cuando RemoteMediator falla por falta de red
+            println("ROOM_OFFLINE_DIAG: antes de Paging offline")
             val offlinePagedSnapshot = collectPagingSnapshot(
                 flow = offlineRepo.observePagedProducts(
                     pageSize = 5,
@@ -265,6 +272,7 @@ class PruebasRoomCatalogoOfflineTest {
             assertEquals(listOf("p1", "p2", "p3", "p4"), offlinePagedSnapshot.map { it.id })
 
             // 2c. Búsqueda y filtro por categoría offline consultan directamente Room sin borrar el resto del catálogo
+            println("ROOM_OFFLINE_DIAG: antes de Paging filtrado offline")
             val offlineFiltered = collectPagingSnapshot(
                 flow = offlineRepo.observePagedProducts(
                     category = "camisas",
@@ -280,13 +288,16 @@ class PruebasRoomCatalogoOfflineTest {
             assertEquals(4, db.productDao().getAllProducts().size)
 
             // 2d. Detalle individual por ID responde desde Room sin conexión
+            println("ROOM_OFFLINE_DIAG: antes de detalle offline")
             val offlineDetail = offlineRepo.getProductById("p3")
+            println("ROOM_OFFLINE_DIAG: detalle offline completado")
             assertNotNull(offlineDetail)
             assertEquals("Mocasin Cuero", offlineDetail?.name)
 
             // 3. Al recuperar la conexión, el refresco actualiza Room atómicamente con la nueva versión del servidor
             catalogVersion.set(2)
             isOffline.set(false)
+            println("ROOM_OFFLINE_DIAG: antes de resincronizacion online")
             val resyncedSnapshot = collectPagingSnapshot(
                 flow = offlineRepo.observePagedProducts(
                     pageSize = 5,
@@ -300,7 +311,9 @@ class PruebasRoomCatalogoOfflineTest {
             assertEquals("Traje Milano Edición 2026", resyncedSnapshot.first().name)
             assertEquals(5400.0, resyncedSnapshot.first().price, 0.01)
 
+            println("ROOM_OFFLINE_DIAG: antes de lectura final Room")
             val updatedPersisted = offlineRepo.observeProducts().first()
+            println("ROOM_OFFLINE_DIAG: lectura final Room completada")
             assertEquals(listOf("p1", "p5"), updatedPersisted.map { it.id })
         } finally {
             db.close()
