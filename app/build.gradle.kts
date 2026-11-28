@@ -147,11 +147,9 @@ dependencies {
 
 tasks.withType<Test> {
   failFast = false
-  // Reuse the same test JVM; forking once per class adds substantial Robolectric startup overhead.
-  forkEvery = 0
+  forkEvery = 1
   maxHeapSize = "1024m"
-  // The Room/Paging Robolectric integration suite needs more than the previous 5-minute task limit.
-  timeout.set(Duration.ofMinutes(10))
+  timeout.set(Duration.ofMinutes(5))
   testLogging { events("passed", "failed", "skipped") }
 }
 
