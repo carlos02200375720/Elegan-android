@@ -150,7 +150,10 @@ tasks.withType<Test> {
   forkEvery = 1
   maxHeapSize = "1024m"
   timeout.set(Duration.ofMinutes(5))
-  testLogging { events("passed", "failed", "skipped") }
+  testLogging {
+    events("passed", "failed", "skipped")
+    showStandardStreams = true
+  }
 }
 
 fun resolveConfigValue(key: String): String {
