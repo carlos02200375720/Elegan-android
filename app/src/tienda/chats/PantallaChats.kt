@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.model.SupportMessage
 import com.example.ui.theme.EleganIvory
+import kotlinx.coroutines.launch
 
 val supportQuestionsSuggestions = listOf(
     "¿Cuánto tarda el envío?",
@@ -52,12 +54,15 @@ fun ChatsScreen(
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var inputText by remember { mutableStateOf("") }
     var pendingMediaUri by remember { mutableStateOf<Uri?>(null) }
     var pendingMediaType by remember { mutableStateOf("") }
+    val reversedMessages = remember(messages) { messages.asReversed() }
     val listState = rememberLazyListState()
     val density = LocalDensity.current
     val isKeyboardOpen = WindowInsets.ime.getBottom(density) > 0
+    var previousLatestMessageId by remember { mutableStateOf(messages.lastOrNull()?.id) }
 
     val mediaPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -69,10 +74,15 @@ fun ChatsScreen(
         }
     }
 
-    LaunchedEffect(messages.size, isKeyboardOpen) {
-        if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.size - 1)
+    LaunchedEffect(messages.lastOrNull()?.id) {
+        val latestId = messages.lastOrNull()?.id
+        val hadPrevious = previousLatestMessageId != null
+        if (hadPrevious && latestId != null && latestId != previousLatestMessageId) {
+            if (listState.firstVisibleItemIndex <= 1) {
+                listState.scrollToItem(0)
+            }
         }
+        previousLatestMessageId = latestId
     }
 
     Scaffold(
@@ -119,6 +129,11 @@ fun ChatsScreen(
                             inputText = ""
                             pendingMediaUri = null
                             pendingMediaType = ""
+                            coroutineScope.launch {
+                                if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+                                    listState.animateScrollToItem(0)
+                                }
+                            }
                         }
                         if (!isAuthenticated) {
                             onRequireAuth("Regístrate para chatear con Elegan Concierge.") {
@@ -150,6 +165,7 @@ fun ChatsScreen(
 
             LazyColumn(
                 state = listState,
+                reverseLayout = true,
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 760.dp)
@@ -157,7 +173,7 @@ fun ChatsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 12.dp)
             ) {
-                items(messages, key = { it.id }) { msg ->
+                items(reversedMessages, key = { it.id }) { msg ->
                     BurbujaMensajeChat(
                         msg = msg,
                         isCompact = isCompact,

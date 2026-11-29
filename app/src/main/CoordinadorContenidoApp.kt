@@ -307,28 +307,14 @@ fun AppContent(
                         .padding(innerPadding)
                         .consumeWindowInsets(innerPadding),
                     enterTransition = {
-                        obtenerEnterTransition(
-                            origen = initialState.destination.aRutaApp(),
-                            destino = targetState.destination.aRutaApp()
-                        )
+                        obtenerEnterTransition(destino = targetState.destination.aRutaApp())
                     },
                     exitTransition = {
-                        obtenerExitTransition(
-                            origen = initialState.destination.aRutaApp(),
-                            destino = targetState.destination.aRutaApp()
-                        )
+                        obtenerExitTransition(origen = initialState.destination.aRutaApp())
                     },
-                    popEnterTransition = {
-                        obtenerEnterTransition(
-                            origen = initialState.destination.aRutaApp(),
-                            destino = targetState.destination.aRutaApp()
-                        )
-                    },
+                    popEnterTransition = { obtenerPopEnterTransition() },
                     popExitTransition = {
-                        obtenerExitTransition(
-                            origen = initialState.destination.aRutaApp(),
-                            destino = targetState.destination.aRutaApp()
-                        )
+                        obtenerPopExitTransition(origen = initialState.destination.aRutaApp())
                     }
                 ) {
                     val handleSignOut: () -> Unit = {

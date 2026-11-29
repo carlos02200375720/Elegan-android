@@ -37,6 +37,8 @@ import com.example.ui.components.LegalDocumentDialog
 fun CategoriaScreen(
     categories: List<CategoryItem>,
     products: List<Product>,
+    cartItemCount: Long = 0L,
+    onNavigateToCart: () -> Unit = {},
     onCategorySelected: (String) -> Unit,
     isAuthenticated: Boolean = true,
     onSignOut: () -> Unit = {},
@@ -55,7 +57,13 @@ fun CategoriaScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = { CabeceraMenuCategorias(onBack = onBack) },
+        topBar = {
+            CabeceraMenuCategorias(
+                cartItemCount = cartItemCount,
+                onNavigateToCart = onNavigateToCart,
+                onBack = onBack
+            )
+        },
         containerColor = Color.White
     ) { padding ->
         BoxWithConstraints(

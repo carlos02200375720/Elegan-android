@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,16 +32,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.theme.EleganBurgundy
 import com.example.ui.theme.EleganCharcoal
 
 @Composable
-internal fun CabeceraMenuCategorias(onBack: () -> Unit) {
+internal fun CabeceraMenuCategorias(
+    cartItemCount: Long = 0L,
+    onNavigateToCart: () -> Unit = {},
+    onBack: () -> Unit
+) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Surface(
             modifier = Modifier
@@ -52,58 +61,96 @@ internal fun CabeceraMenuCategorias(onBack: () -> Unit) {
                 val isCompactHeader = maxWidth < 360.dp
                 val isWideHeader = maxWidth >= 600.dp
 
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(
-                            start = if (isCompactHeader) 2.dp else 4.dp,
-                            end = if (isWideHeader) 20.dp else 12.dp
-                        ),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = if (isWideHeader) 12.dp else 4.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     IconButton(
                         onClick = onBack,
-                        modifier = Modifier.testTag("menu_back_button")
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .testTag("menu_back_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver",
+                            contentDescription = stringResource(R.string.cd_volver),
                             tint = EleganCharcoal
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(if (isCompactHeader) 2.dp else 4.dp))
-
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .size(if (isCompactHeader) 34.dp else 38.dp)
-                            .clip(CircleShape)
-                            .background(Color.White)
-                            .padding(2.dp),
-                        contentAlignment = Alignment.Center
+                            .align(Alignment.Center)
+                            .padding(horizontal = 56.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_elegan_gentleman),
-                            contentDescription = "Logo Elegan",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize()
+                        Box(
+                            modifier = Modifier
+                                .size(if (isCompactHeader) 32.dp else 36.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .padding(2.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_elegan_gentleman),
+                                contentDescription = stringResource(R.string.auth_popup_logo_cd),
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(if (isCompactHeader) 5.dp else 6.dp))
+
+                        Text(
+                            text = "Categorías",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = EleganCharcoal,
+                                fontFamily = FontFamily.Serif,
+                                fontSize = if (isCompactHeader) 16.sp else 18.sp
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("menu_header_title")
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(if (isCompactHeader) 6.dp else 8.dp))
-
-                    Text(
-                        text = "Categorías",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = EleganCharcoal,
-                            fontFamily = FontFamily.Serif,
-                            fontSize = if (isCompactHeader) 16.sp else 18.sp
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
+                    IconButton(
+                        onClick = onNavigateToCart,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .testTag("menu_cart_button")
+                    ) {
+                        if (cartItemCount > 0L) {
+                            BadgedBox(
+                                badge = {
+                                    Badge(
+                                        containerColor = EleganBurgundy,
+                                        contentColor = Color.White
+                                    ) {
+                                        Text("$cartItemCount", fontSize = 10.sp)
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ShoppingBag,
+                                    contentDescription = stringResource(R.string.nav_carrito),
+                                    tint = EleganCharcoal,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.ShoppingBag,
+                                contentDescription = stringResource(R.string.nav_carrito),
+                                tint = EleganCharcoal,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -56,7 +56,9 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
     composable<RutaApp.Categoria> {
         val products by catalogoViewModel.products.collectAsStateWithLifecycle()
         val categories by catalogoViewModel.categories.collectAsStateWithLifecycle()
+        val cartItems by carritoYPedidosViewModel.cartItems.collectAsStateWithLifecycle()
         var accountDeletionError by remember { mutableStateOf<String?>(null) }
+        val totalCartCount = remember(cartItems) { cartItems.sumOf { it.quantity } }
 
         LaunchedEffect(Unit) {
             catalogoViewModel.loadCategoriesOnce()
@@ -71,6 +73,8 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
             CategoriaScreen(
                 categories = categories,
                 products = products,
+                cartItemCount = totalCartCount,
+                onNavigateToCart = { onNavigateTo(RutaApp.Carrito) },
                 onCategorySelected = { cat ->
                     catalogoViewModel.setCategory(cat)
                     onNavigateTo(RutaApp.Catalogo)
