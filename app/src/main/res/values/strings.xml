@@ -25,6 +25,7 @@
     <string name="cart_title">Mi Carrito</string>
     <string name="cart_total_to_pay">Total a Pagar</string>
     <string name="cart_continue">Continuar</string>
+    <string name="cart_dismiss_notification_cd">Cerrar notificación</string>
 
     <!-- Verificación y Pago -->
     <string name="checkout_title">Verificación y Pago</string>

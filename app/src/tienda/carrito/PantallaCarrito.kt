@@ -3,6 +3,7 @@ package com.example.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,12 +15,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -27,9 +30,11 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,12 +50,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.CartItem
 import com.example.ui.theme.EleganBurgundy
+import com.example.ui.theme.EleganCharcoal
 import com.example.ui.theme.EleganMuted
 import kotlinx.coroutines.launch
 
@@ -80,8 +88,16 @@ fun CarritoScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    fun showTopNotification(message: String) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
     LaunchedEffect(cartError) {
         if (!cartError.isNullOrBlank()) {
+            snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(cartError)
         }
     }
@@ -110,31 +126,31 @@ fun CarritoScreen(
         derivedStateOf { selectedCartItems.sumOf { it.quantity } }
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            CabeceraCarrito(
-                totalItems = totalItems,
-                onBack = onBack
-            )
-        },
-        bottomBar = {
-            if (cartItems.isNotEmpty()) {
-                BarraInferiorTotalCarrito(
-                    total = total,
-                    onContinue = {
-                        if (selectedCartItems.isEmpty()) {
-                            scope.launch { snackbarHostState.showSnackbar("Selecciona al menos un producto para continuar.") }
-                        } else {
-                            onNavigateToVerificasion(subtotal, discountAmount, shippingCost, total, selectedCartItems.map { it.id })
-                        }
-                    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = {
+                CabeceraCarrito(
+                    totalItems = totalItems,
+                    onBack = onBack
                 )
-            }
-        },
-        containerColor = Color.White
-    ) { padding ->
+            },
+            bottomBar = {
+                if (cartItems.isNotEmpty()) {
+                    BarraInferiorTotalCarrito(
+                        total = total,
+                        onContinue = {
+                            if (selectedCartItems.isEmpty()) {
+                                showTopNotification("Selecciona al menos un producto para continuar.")
+                            } else {
+                                onNavigateToVerificasion(subtotal, discountAmount, shippingCost, total, selectedCartItems.map { it.id })
+                            }
+                        }
+                    )
+                }
+            },
+            containerColor = Color.White
+        ) { padding ->
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -291,7 +307,7 @@ fun CarritoScreen(
                                 isCompact = isCompact,
                                 onApplyCoupon = {
                                     if (couponCode.isBlank()) {
-                                        scope.launch { snackbarHostState.showSnackbar("Escribe un código de cupón.") }
+                                        showTopNotification("Escribe un código de cupón.")
                                     } else {
                                         isApplyingCoupon = true
                                         onValidateCoupon(couponCode, selectedCartItems.map { it.id }) { result ->
@@ -304,22 +320,18 @@ fun CarritoScreen(
                                                     discountAmount = amount.coerceAtMost(subtotal)
                                                     appliedCouponCode = (response["code"] as? String).orEmpty()
                                                     onCouponCodeApplied(appliedCouponCode)
-                                                    scope.launch {
-                                                        snackbarHostState.showSnackbar("Cupón ${appliedCouponCode} aplicado correctamente.")
-                                                    }
+                                                    showTopNotification("Cupón ${appliedCouponCode} aplicado correctamente.")
                                                 } else {
                                                     discountAmount = 0.0
                                                     appliedCouponCode = ""
                                                     onCouponCodeApplied("")
-                                                    scope.launch { snackbarHostState.showSnackbar("El servidor no pudo validar este cupón.") }
+                                                    showTopNotification("El servidor no pudo validar este cupón.")
                                                 }
                                             }.onFailure { error ->
                                                 discountAmount = 0.0
                                                 appliedCouponCode = ""
                                                 onCouponCodeApplied("")
-                                                scope.launch {
-                                                    snackbarHostState.showSnackbar(error.localizedMessage ?: "Cupón inválido o inactivo.")
-                                                }
+                                                showTopNotification(error.localizedMessage ?: "Cupón inválido o inactivo.")
                                             }
                                         }
                                     }
@@ -339,6 +351,58 @@ fun CarritoScreen(
                         }
 
                         item { Spacer(modifier = Modifier.height(24.dp)) }
+                    }
+                }
+            }
+        }
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 8.dp, start = 12.dp, end = 12.dp)
+                .widthIn(max = 640.dp)
+                .testTag("cart_top_notification_host")
+        ) { snackbarData ->
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = EleganCharcoal,
+                shadowElevation = 8.dp,
+                border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("cart_top_notification_banner")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = snackbarData.visuals.message,
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(vertical = 8.dp)
+                    )
+                    IconButton(
+                        onClick = { snackbarData.dismiss() },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("cart_top_notification_dismiss_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.cart_dismiss_notification_cd),
+                            tint = Color.White.copy(alpha = 0.8f),
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }
