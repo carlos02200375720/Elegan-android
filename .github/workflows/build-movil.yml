@@ -108,7 +108,7 @@ jobs:
 
       - name: Ejecutar pruebas unitarias (puerta de calidad)
         id: unit_tests
-        run: gradle --no-daemon :app:testDebugUnitTest --tests com.example.PruebasRoomCatalogoOfflineTest
+        run: gradle --no-daemon :app:testDebugUnitTest
 
       - name: Publicar reporte de pruebas en caso de fallo
         if: failure() && steps.unit_tests.outcome == 'failure'

@@ -149,7 +149,7 @@ tasks.withType<Test> {
   failFast = false
   forkEvery = 1
   maxHeapSize = "1024m"
-  timeout.set(Duration.ofMinutes(5))
+  timeout.set(Duration.ofMinutes(15))
   testLogging {
     events("passed", "failed", "skipped")
     showStandardStreams = true
