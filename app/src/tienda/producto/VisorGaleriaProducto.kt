@@ -3,13 +3,17 @@ package com.example.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -79,57 +83,67 @@ fun VisorGaleriaProducto(
             }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(1f)
-            .background(Color(0xFFF0EBE3))
+    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth()
     ) {
-        if (mediaItems.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Checkroom,
-                    contentDescription = productName,
-                    tint = Color(0xFFB5ABA0),
-                    modifier = Modifier.size(64.dp)
-                )
-            }
-        } else {
-            HorizontalPager(
-                state = pagerState,
-                beyondViewportPageCount = 1,
-                key = { page -> "${productId}_gallery_$page" },
-                modifier = Modifier.fillMaxSize()
-            ) { page ->
-                when (val item = mediaItems.getOrNull(page)) {
-                    is GalleryMediaItem.Video -> {
-                        val isVideoFocused = (pagerState.currentPage == page)
-                        EleganVideoPlayer(
-                            videoUrl = item.videoUrl,
-                            posterUrl = item.posterUrl,
-                            aspectRatio = 1f,
-                            autoPlay = false,
-                            isFocused = isVideoFocused,
-                            showControls = true,
-                            testTagPrefix = "gallery_video_$productId",
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
+        val galleryWidth = maxWidth
+        val galleryHeight = galleryWidth + statusBarHeight
+        val galleryAspectRatio = if (galleryHeight > 0.dp) galleryWidth / galleryHeight else 1f
 
-                    is GalleryMediaItem.Image -> {
-                        ImagenPublicacionProducto(
-                            imageUrl = item.imageUrl,
-                            contentDescription = "$productName - Imagen ${page + 1}"
-                        )
-                    }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(galleryHeight)
+                .background(Color(0xFFF0EBE3))
+                .testTag("producto_gallery_container")
+        ) {
+            if (mediaItems.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Checkroom,
+                        contentDescription = productName,
+                        tint = Color(0xFFB5ABA0),
+                        modifier = Modifier.size(64.dp)
+                    )
+                }
+            } else {
+                HorizontalPager(
+                    state = pagerState,
+                    beyondViewportPageCount = 1,
+                    key = { page -> "${productId}_gallery_$page" },
+                    modifier = Modifier.fillMaxSize()
+                ) { page ->
+                    when (val item = mediaItems.getOrNull(page)) {
+                        is GalleryMediaItem.Video -> {
+                            val isVideoFocused = (pagerState.currentPage == page)
+                            EleganVideoPlayer(
+                                videoUrl = item.videoUrl,
+                                posterUrl = item.posterUrl,
+                                aspectRatio = galleryAspectRatio,
+                                autoPlay = false,
+                                isFocused = isVideoFocused,
+                                showControls = true,
+                                testTagPrefix = "gallery_video_$productId",
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
 
-                    null -> {}
+                        is GalleryMediaItem.Image -> {
+                            ImagenPublicacionProducto(
+                                imageUrl = item.imageUrl,
+                                contentDescription = "$productName - Imagen ${page + 1}"
+                            )
+                        }
+
+                        null -> {}
+                    }
                 }
             }
-        }
 
         if (mediaItems.isNotEmpty()) {
             val currentItem = mediaItems.getOrNull(pagerState.currentPage)
@@ -196,6 +210,7 @@ fun VisorGaleriaProducto(
                     modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.5.dp)
                 )
             }
+        }
         }
     }
 }

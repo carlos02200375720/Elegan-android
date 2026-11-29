@@ -2,7 +2,11 @@ package com.example
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.LaunchedEffect
@@ -18,6 +22,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.example.data.local.EstadoBloqueoTransferencia
 import com.example.data.model.BankAccountInfo
+import com.example.data.model.productCommentCount
 import com.example.data.model.productId
 import com.example.data.remote.RealtimeEvents
 import com.example.ui.CarritoScreen
@@ -102,6 +107,10 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
         val selectedProduct by catalogoViewModel.selectedProduct.collectAsStateWithLifecycle()
         val cartItems by carritoYPedidosViewModel.cartItems.collectAsStateWithLifecycle()
         val savedProductIds by interaccionesViewModel.savedProductIds.collectAsStateWithLifecycle()
+        val publicationStats by interaccionesViewModel.publicationStats.collectAsStateWithLifecycle()
+        val publicationComments by interaccionesViewModel.publicationComments.collectAsStateWithLifecycle()
+        val userProfile by perfilYSoporteViewModel.userProfile.collectAsStateWithLifecycle()
+        val sessionUser by perfilYSoporteViewModel.sessionUser.collectAsStateWithLifecycle()
 
         val prod = remember(route.productId, selectedProduct, products, cartItems) {
             val targetId = route.productId.trim()
@@ -120,12 +129,26 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.White)
-                .windowInsetsPadding(ScaffoldDefaults.contentWindowInsets)
+                .windowInsetsPadding(
+                    WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                )
         ) {
             if (prod != null) {
                 val prodId = prod.productId()
+                val currentCommentCount = maxOf(
+                    publicationStats[prodId]?.commentsCount ?: 0L,
+                    prod.productCommentCount()
+                ).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                val commentAuthorName = remember(userProfile, sessionUser) {
+                    userProfile?.displayName?.takeIf { it.isNotBlank() }
+                        ?: sessionUser?.name?.takeIf { it.isNotBlank() }
+                        ?: sessionUser?.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
+                        ?: "Cliente Elegan"
+                }
+
                 LaunchedEffect(prodId) {
                     catalogoViewModel.loadRecommendedProducts(prodId)
+                    interaccionesViewModel.onVisibleProductsChanged(listOf(prodId))
                 }
                 ProductoScreen(
                     product = prod,
@@ -163,6 +186,28 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
                     onToggleSaveRecommended = { recommendedId, onResult ->
                         onRequireAuth("Regístrate para guardar prendas en tu colección.") {
                             interaccionesViewModel.toggleSaveProduct(recommendedId, onResult)
+                        }
+                    },
+                    commentCount = currentCommentCount,
+                    publicationComments = publicationComments,
+                    currentUserId = sessionUser?.effectiveId.orEmpty(),
+                    commentAuthorDisplayName = commentAuthorName,
+                    isAuthenticated = isAuthenticated,
+                    onRequireAuth = onRequireAuth,
+                    onOpenComments = interaccionesViewModel::openPublicationComments,
+                    onSubmitComment = { targetProductId, displayName, text, onResult ->
+                        onRequireAuth("Regístrate para comentar en las publicaciones.") {
+                            interaccionesViewModel.addPublicationComment(targetProductId, displayName, text, onResult)
+                        }
+                    },
+                    onReportComment = { commentId, onResult ->
+                        onRequireAuth("Inicia sesión para reportar comentarios.") {
+                            interaccionesViewModel.reportPublicationComment(commentId, onResult = onResult)
+                        }
+                    },
+                    onBlockUser = { userId, onResult ->
+                        onRequireAuth("Inicia sesión para bloquear usuarios.") {
+                            interaccionesViewModel.blockUser(userId, onResult)
                         }
                     }
                 )

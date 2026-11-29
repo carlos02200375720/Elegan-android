@@ -1,5 +1,11 @@
 package com.example
 
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Color as AndroidColor
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -10,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -127,6 +135,26 @@ fun AppContent(
     }
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination.aRutaApp(fallback = startDestination)
+    val isProductoRoute = currentRoute is RutaApp.Producto
+    val componentActivity = remember(context) { context.buscarComponentActivity() }
+
+    DisposableEffect(componentActivity, isProductoRoute, isAuthenticated) {
+        if (componentActivity != null) {
+            aplicarEstiloBarraEstado(
+                activity = componentActivity,
+                barraTransparente = isProductoRoute
+            )
+        }
+        onDispose {
+            if (isProductoRoute && componentActivity != null) {
+                aplicarEstiloBarraEstado(
+                    activity = componentActivity,
+                    barraTransparente = false
+                )
+            }
+        }
+    }
+
     val cartItems by carritoYPedidosViewModel.cartItems.collectAsStateWithLifecycle()
     val totalCartCount = remember(cartItems) { cartItems.sumOf { it.quantity } }
 
@@ -379,4 +407,30 @@ fun AppContent(
             }
         )
     }
+}
+
+private fun Context.buscarComponentActivity(): ComponentActivity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is ComponentActivity) return current
+        current = current.baseContext
+    }
+    return current as? ComponentActivity
+}
+
+private fun aplicarEstiloBarraEstado(
+    activity: ComponentActivity,
+    barraTransparente: Boolean
+) {
+    activity.enableEdgeToEdge(
+        statusBarStyle = if (barraTransparente) {
+            SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(AndroidColor.WHITE, AndroidColor.WHITE)
+        },
+        navigationBarStyle = SystemBarStyle.light(AndroidColor.WHITE, AndroidColor.WHITE)
+    )
+    val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+    controller.isAppearanceLightStatusBars = true
+    controller.isAppearanceLightNavigationBars = true
 }

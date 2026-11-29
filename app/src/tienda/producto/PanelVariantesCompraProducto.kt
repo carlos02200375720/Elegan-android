@@ -218,7 +218,7 @@ fun PanelVariantesCompraProducto(
                                     else -> 20.sp
                                 }
                             ),
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.height(3.dp))

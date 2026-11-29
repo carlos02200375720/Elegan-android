@@ -174,7 +174,7 @@ fun CartItemRow(
                                             else -> 19.sp
                                         }
                                     ),
-                                    maxLines = 2,
+                                    maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
 

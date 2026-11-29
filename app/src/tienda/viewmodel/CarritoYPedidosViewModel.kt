@@ -304,13 +304,32 @@ class CarritoYPedidosViewModel(
                 if (e is ErrorCrearPedidoApi) {
                     errorExtras["http_status"] = e.statusCode.toString()
                     errorExtras["backend_detail"] = e.backendDetail ?: "NO_DETAIL"
+                    if (e.esErrorNegocioValidacion) {
+                        MonitorErrores.registrarAdvertencia(
+                            tag = "EleganCheckout",
+                            mensaje = "Pedido rechazado por validación de negocio.",
+                            error = e,
+                            extras = errorExtras
+                        )
+                        if (e.requiereRefrescarCarrito) {
+                            launch { runCatching { repository.refreshCart() } }
+                        }
+                    } else {
+                        MonitorErrores.registrarError(
+                            tag = "EleganCheckout",
+                            mensaje = "Error al crear pedido manual.",
+                            error = e,
+                            extras = errorExtras
+                        )
+                    }
+                } else {
+                    MonitorErrores.registrarError(
+                        tag = "EleganCheckout",
+                        mensaje = "Error al crear pedido manual.",
+                        error = e,
+                        extras = errorExtras
+                    )
                 }
-                MonitorErrores.registrarError(
-                    tag = "EleganCheckout",
-                    mensaje = "Error al crear pedido manual.",
-                    error = e,
-                    extras = errorExtras
-                )
                 onResult(Result.failure(e))
             }
         }

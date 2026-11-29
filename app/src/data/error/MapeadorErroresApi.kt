@@ -82,7 +82,12 @@ object MapeadorErroresApi {
                 cause = exception
             )
             code in 400..499 -> {
+                val normalizedCode = backendCode?.trim()?.uppercase().orEmpty()
                 val friendly = when {
+                    normalizedCode == "INSUFFICIENT_STOCK" || normalizedCode.contains("INSUFFICIENT_STOCK") ->
+                        "No hay suficiente inventario disponible para la cantidad seleccionada."
+                    normalizedCode == "OUT_OF_STOCK" || normalizedCode == "PRODUCT_OUT_OF_STOCK" ->
+                        "Este producto está agotado en este momento."
                     !backendMessage.isNullOrBlank() && !esCodigoMaquina(backendMessage) -> backendMessage
                     code == 403 -> "No tienes permisos para realizar esta acción."
                     code == 404 -> "El recurso solicitado no se encontró en el servidor."

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -14,6 +15,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -28,6 +30,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.model.CategoryItem
 import com.example.data.model.Product
+import com.example.data.model.PublicationComment
 import com.example.data.model.productShippingMethods
 import com.example.data.model.productCategoryDisplayName
 import com.example.data.model.productColors
@@ -50,7 +53,23 @@ fun ProductoScreen(
     recommendedProducts: List<Product> = emptyList(),
     savedProductIds: Set<String> = emptySet(),
     onSelectRecommendedProduct: (Product) -> Unit = {},
-    onToggleSaveRecommended: (String, (Result<Boolean>) -> Unit) -> Unit = { _, _ -> }
+    onToggleSaveRecommended: (String, (Result<Boolean>) -> Unit) -> Unit = { _, _ -> },
+    commentCount: Int = 0,
+    publicationComments: List<PublicationComment> = emptyList(),
+    currentUserId: String = "",
+    commentAuthorDisplayName: String = "Cliente Elegan",
+    isAuthenticated: Boolean = true,
+    onRequireAuth: (String, () -> Unit) -> Unit = { _, action -> action() },
+    onOpenComments: (String?) -> Unit = {},
+    onSubmitComment: (String, String, String, (Result<Unit>) -> Unit) -> Unit = { _, _, _, onResult ->
+        onResult(Result.success(Unit))
+    },
+    onReportComment: (String, (Result<Unit>) -> Unit) -> Unit = { _, onResult ->
+        onResult(Result.success(Unit))
+    },
+    onBlockUser: (String, (Result<Unit>) -> Unit) -> Unit = { _, onResult ->
+        onResult(Result.success(Unit))
+    }
 ) {
     BackHandler { onBack() }
 
@@ -67,9 +86,18 @@ fun ProductoScreen(
     var selectedColor by remember(productId) { mutableStateOf(product.productColors().firstOrNull().orEmpty()) }
     var quantity by remember(productId) { mutableLongStateOf(1L) }
     var showOptionsSheet by remember(productId) { mutableStateOf(false) }
+    var showCommentsSheet by remember(productId) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val notifier = LocalEleganNotifier.current
+
+    DisposableEffect(productId) {
+        onDispose {
+            if (showCommentsSheet) {
+                onOpenComments(null)
+            }
+        }
+    }
 
     val listState = rememberLazyListState()
     val mediaItems = remember(product) { getProductMediaItems(product) }
@@ -149,7 +177,14 @@ fun ProductoScreen(
                 }
 
                 item {
-                    BloqueDetalleProducto(product = product)
+                    BloqueDetalleProducto(
+                        product = product,
+                        commentCount = commentCount,
+                        onOpenComments = {
+                            showCommentsSheet = true
+                            onOpenComments(productId)
+                        }
+                    )
                 }
 
                 if (recommendedProducts.isNotEmpty()) {
@@ -201,7 +236,9 @@ fun ProductoScreen(
                     }
                 },
                 onNavigateToCart = onNavigateToCart,
-                modifier = Modifier.align(Alignment.TopCenter)
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
             )
         }
     }
@@ -222,6 +259,24 @@ fun ProductoScreen(
             onAddToCart = ::confirmAddToCart,
             onBuyNow = ::confirmBuyNow,
             onDismiss = { showOptionsSheet = false }
+        )
+    }
+
+    if (showCommentsSheet) {
+        PublicationCommentsBottomSheet(
+            product = product,
+            displayName = commentAuthorDisplayName,
+            comments = publicationComments,
+            currentUserId = currentUserId,
+            isAuthenticated = isAuthenticated,
+            onRequireAuth = onRequireAuth,
+            onDismiss = {
+                showCommentsSheet = false
+                onOpenComments(null)
+            },
+            onSubmitComment = onSubmitComment,
+            onReportComment = onReportComment,
+            onBlockUser = onBlockUser
         )
     }
 }

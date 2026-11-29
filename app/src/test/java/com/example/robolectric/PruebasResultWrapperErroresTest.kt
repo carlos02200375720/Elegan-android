@@ -10,6 +10,7 @@ import com.example.data.repository.RepositorioAnuncios
 import com.example.data.repository.RepositorioCarrito
 import com.example.data.repository.RepositorioCatalogo
 import com.example.data.repository.RepositorioCategorias
+import com.example.data.repository.ErrorCrearPedidoApi
 import com.example.data.repository.RepositorioPedidos
 import com.squareup.moshi.JsonDataException
 import com.squareup.moshi.JsonEncodingException
@@ -213,5 +214,81 @@ class PruebasResultWrapperErroresTest {
         val ordersError = (ordersResult as ResultWrapper.Error).error
         assertTrue(ordersError is ErrorApi.NetworkError && ordersError.isTimeout)
         assertTrue(pedidosRepo.observeOrdersApiError().first() is ErrorApi.NetworkError)
+    }
+
+    @Test
+    fun `repositorio pedidos y mapeador traducen HTTP 409 INSUFFICIENT_STOCK con mensaje claro y clasificacion de negocio`() = runBlocking {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        var currentErrorBody = """{"detail":"INSUFFICIENT_STOCK"}"""
+        val stockConflictApi = object : BaseFakeEleganAuthApi() {
+            override suspend fun createPaymentOrder(
+                authorization: String,
+                request: Map<String, Any?>
+            ): Map<String, Any?> = throw httpError(409, currentErrorBody)
+        }
+        val carritoRepo = RepositorioCarrito(
+            appContext = context,
+            apiProvider = { stockConflictApi },
+            tokenProvider = { "valid_jwt_token" }
+        )
+        val pedidosRepo = RepositorioPedidos(
+            appContext = context,
+            carritoRepo = carritoRepo,
+            apiProvider = { stockConflictApi },
+            tokenProvider = { "valid_jwt_token" }
+        )
+
+        val simpleError = runCatching {
+            pedidosRepo.createPaymentOrder(
+                paymentMethod = "bank_transfer",
+                bankAccountId = "acc-1",
+                cashOnDeliveryAccepted = false,
+                customerName = "Cliente",
+                email = "cliente@example.com",
+                phone = "8095551234",
+                address = "Calle 1",
+                city = "Santo Domingo",
+                couponCode = "",
+                selectedCartItemIds = listOf("item-1")
+            )
+        }.exceptionOrNull() as? ErrorCrearPedidoApi
+
+        assertTrue("Debe lanzar ErrorCrearPedidoApi", simpleError != null)
+        assertEquals(409, simpleError!!.statusCode)
+        assertEquals("INSUFFICIENT_STOCK", simpleError.backendDetail)
+        assertTrue(simpleError.esErrorNegocioValidacion)
+        assertTrue(simpleError.requiereRefrescarCarrito)
+        assertTrue(
+            "El mensaje debe explicar la falta de inventario en español sin exponer HTTP 409 técnico",
+            simpleError.message.orEmpty().contains("inventario disponible", ignoreCase = true) &&
+                !simpleError.message.orEmpty().contains("HTTP 409")
+        )
+
+        currentErrorBody = """{"detail":"INSUFFICIENT_STOCK","productName":"Camisa Polo","availableStock":3}"""
+        val detailedError = runCatching {
+            pedidosRepo.createPaymentOrder(
+                paymentMethod = "bank_transfer",
+                bankAccountId = "acc-1",
+                cashOnDeliveryAccepted = false,
+                customerName = "Cliente",
+                email = "cliente@example.com",
+                phone = "8095551234",
+                address = "Calle 1",
+                city = "Santo Domingo",
+                couponCode = "",
+                selectedCartItemIds = listOf("item-1")
+            )
+        }.exceptionOrNull() as? ErrorCrearPedidoApi
+
+        assertTrue(detailedError != null)
+        assertEquals("Camisa Polo", detailedError!!.productName)
+        assertEquals(3, detailedError.availableStock)
+        assertTrue(detailedError.message.orEmpty().contains("Camisa Polo"))
+        assertTrue(detailedError.message.orEmpty().contains("3"))
+
+        val mappedStock = MapeadorErroresApi.mapear(httpError(409, """{"detail":"INSUFFICIENT_STOCK"}"""))
+        assertTrue(mappedStock is ErrorApi.ClientError)
+        assertEquals("INSUFFICIENT_STOCK", (mappedStock as ErrorApi.ClientError).backendCode)
+        assertTrue(mappedStock.userMessage.contains("inventario disponible", ignoreCase = true))
     }
 }

@@ -81,15 +81,18 @@ fun MainApp() {
     }
 
     val activity = context as? Activity
-    LaunchedEffect(currentUser) {
+    val isAppContentVisible = isSessionReady && (currentUser != null || isGuest)
+    LaunchedEffect(currentUser, isAppContentVisible) {
         MonitorErrores.actualizarUsuario(currentUser?.id, currentUser?.role)
-        activity?.window?.let { window ->
-            val controller = WindowCompat.getInsetsController(window, window.decorView)
-            if (!controller.isAppearanceLightStatusBars) {
-                controller.isAppearanceLightStatusBars = true
-            }
-            if (!controller.isAppearanceLightNavigationBars) {
-                controller.isAppearanceLightNavigationBars = true
+        if (!isAppContentVisible) {
+            activity?.window?.let { window ->
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                if (!controller.isAppearanceLightStatusBars) {
+                    controller.isAppearanceLightStatusBars = true
+                }
+                if (!controller.isAppearanceLightNavigationBars) {
+                    controller.isAppearanceLightNavigationBars = true
+                }
             }
         }
     }

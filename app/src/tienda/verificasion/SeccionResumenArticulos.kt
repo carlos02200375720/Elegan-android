@@ -144,7 +144,7 @@ private fun FilaArticuloResumen(item: CartItem) {
                     fontWeight = FontWeight.SemiBold,
                     color = EleganCharcoal
                 ),
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             val details = buildList {
