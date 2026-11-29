@@ -1,5 +1,6 @@
 package com.example
 
+import androidx.paging.LoadState
 import com.example.data.model.Product
 import com.example.data.model.productId
 import com.example.data.remote.AuthResponse
@@ -9,6 +10,7 @@ import com.example.data.repository.EleganRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -101,5 +103,87 @@ class PruebasSesionYAplicacionTest {
 
         assertTrue(repo.observeCart().first().isNotEmpty())
         assertTrue(repo.observeSavedProductIds().first().isNotEmpty())
+    }
+
+    @Test
+    fun `splash keeps waiting on initial empty frame and while products refresh`() {
+        val notLoading = LoadState.NotLoading(endOfPaginationReached = false)
+        val loading = LoadState.Loading
+        val error = LoadState.Error(RuntimeException("Sin red"))
+
+        // Frame 0 vacío antes de iniciar la carga: NO debe liberar el splash prematuramente.
+        assertFalse(
+            estaFeedInicialListo(
+                itemCount = 0,
+                combinedRefresh = notLoading,
+                sourceRefresh = notLoading,
+                mediatorRefresh = null,
+                hasSeenRefreshLoading = false
+            )
+        )
+
+        // Mientras los productos están cargando (con o sin caché local): sigue esperando.
+        assertFalse(
+            estaFeedInicialListo(
+                itemCount = 0,
+                combinedRefresh = loading,
+                sourceRefresh = notLoading,
+                mediatorRefresh = loading,
+                hasSeenRefreshLoading = true
+            )
+        )
+        assertFalse(
+            estaFeedInicialListo(
+                itemCount = 5,
+                combinedRefresh = loading,
+                sourceRefresh = notLoading,
+                mediatorRefresh = loading,
+                hasSeenRefreshLoading = true
+            )
+        )
+
+        // Cuando llegan los productos y termina el refresh: listo para ocultar el splash.
+        assertTrue(
+            estaFeedInicialListo(
+                itemCount = 8,
+                combinedRefresh = notLoading,
+                sourceRefresh = notLoading,
+                mediatorRefresh = notLoading,
+                hasSeenRefreshLoading = true
+            )
+        )
+
+        // Si el backend responde 0 productos tras completar la carga: libera el splash.
+        assertTrue(
+            estaFeedInicialListo(
+                itemCount = 0,
+                combinedRefresh = notLoading,
+                sourceRefresh = notLoading,
+                mediatorRefresh = notLoading,
+                hasSeenRefreshLoading = true
+            )
+        )
+
+        // Si la red falla: libera el splash para mostrar caché offline o botón de reintento.
+        assertTrue(
+            estaFeedInicialListo(
+                itemCount = 0,
+                combinedRefresh = error,
+                sourceRefresh = notLoading,
+                mediatorRefresh = error,
+                hasSeenRefreshLoading = true
+            )
+        )
+
+        // Tras rotación con productos ya cargados en memoria (sin nuevo estado Loading): listo de inmediato.
+        assertTrue(
+            estaFeedInicialListo(
+                itemCount = 6,
+                combinedRefresh = notLoading,
+                sourceRefresh = notLoading,
+                mediatorRefresh = notLoading,
+                hasSeenRefreshLoading = false
+            )
+        )
     }
 }

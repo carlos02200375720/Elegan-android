@@ -62,6 +62,7 @@ fun AppContent(
     perfilYSoporteViewModel: PerfilYSoporteViewModel = viewModel(factory = viewModelFactory),
     navController: NavHostController = rememberNavController(),
     isAuthenticated: Boolean = true,
+    onInitialContentReady: () -> Unit = {},
     onAuthenticated: () -> Unit = {},
     onSignOut: () -> Unit,
     onAccountDeleted: () -> Unit = onSignOut
@@ -132,6 +133,18 @@ fun AppContent(
 
     val startDestination: RutaApp = remember {
         if (initialTransferLock != null) RutaApp.Verificacion else RutaApp.Inicio
+    }
+    var initialContentNotified by remember { mutableStateOf(false) }
+    fun notifyInitialContentReady() {
+        if (!initialContentNotified) {
+            initialContentNotified = true
+            onInitialContentReady()
+        }
+    }
+    LaunchedEffect(startDestination) {
+        if (startDestination != RutaApp.Inicio) {
+            notifyInitialContentReady()
+        }
     }
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination.aRutaApp(fallback = startDestination)
@@ -338,7 +351,8 @@ fun AppContent(
                         onNavigateTo = ::navigateTo,
                         requestedProfileSection = { requestedProfileSection },
                         onProfileSectionConsumed = { requestedProfileSection = null },
-                        onSignOut = handleSignOut
+                        onSignOut = handleSignOut,
+                        onInicioListo = ::notifyInitialContentReady
                     )
                     registrarRutasSecundarias(
                         catalogoViewModel = catalogoViewModel,

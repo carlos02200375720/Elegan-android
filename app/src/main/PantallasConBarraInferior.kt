@@ -8,16 +8,24 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
+import coil.imageLoader
+import com.example.data.media.ConfiguracionCacheImagenesCoil
 import com.example.data.model.AnnouncementDestination
 import com.example.data.model.announcementDestination
+import com.example.data.model.esUrlDeVideo
 import com.example.data.model.productColors
 import com.example.data.model.productId
+import com.example.data.model.productImageUrl
 import com.example.data.model.productSizes
 import com.example.ui.CatalogoScreen
 import com.example.ui.InicioScreen
@@ -26,6 +34,11 @@ import com.example.ui.viewmodel.CarritoYPedidosViewModel
 import com.example.ui.viewmodel.CatalogoViewModel
 import com.example.ui.viewmodel.InteraccionesViewModel
 import com.example.ui.viewmodel.PerfilYSoporteViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal fun NavGraphBuilder.registrarRutasConBarraInferior(
     catalogoViewModel: CatalogoViewModel,
@@ -37,13 +50,17 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
     onNavigateTo: (RutaApp) -> Unit,
     requestedProfileSection: () -> String?,
     onProfileSectionConsumed: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    onInicioListo: () -> Unit = {}
 ) {
     composable<RutaApp.Inicio> {
+        val context = LocalContext.current
         val inStockProducts by catalogoViewModel.inStockProducts.collectAsStateWithLifecycle()
         val pagedFeedProducts = catalogoViewModel.pagedFeedProducts.collectAsLazyPagingItems()
         val announcements by catalogoViewModel.announcements.collectAsStateWithLifecycle()
         val categories by catalogoViewModel.categories.collectAsStateWithLifecycle()
+        val initialCategoriesResolved by catalogoViewModel.initialCategoriesResolved.collectAsStateWithLifecycle()
+        val initialAnnouncementsResolved by catalogoViewModel.initialAnnouncementsResolved.collectAsStateWithLifecycle()
         val isLoadingProducts by catalogoViewModel.isLoadingProducts.collectAsStateWithLifecycle()
         val productsError by catalogoViewModel.productsError.collectAsStateWithLifecycle()
         val cartItems by carritoYPedidosViewModel.cartItems.collectAsStateWithLifecycle()
@@ -53,6 +70,86 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
         val publicationStats by interaccionesViewModel.publicationStats.collectAsStateWithLifecycle()
         val likedPublicationIds by interaccionesViewModel.likedPublicationIds.collectAsStateWithLifecycle()
         val publicationComments by interaccionesViewModel.publicationComments.collectAsStateWithLifecycle()
+
+        var hasReportedInicioReady by remember { mutableStateOf(false) }
+        var hasSeenRefreshLoading by remember { mutableStateOf(false) }
+        var allowMetadataBypass by remember { mutableStateOf(false) }
+        var allowCachedProductsBypass by remember { mutableStateOf(false) }
+
+        val combinedRefresh = pagedFeedProducts.loadState.refresh
+        val sourceRefresh = pagedFeedProducts.loadState.source.refresh
+        val mediatorRefresh = pagedFeedProducts.loadState.mediator?.refresh
+        val loadedItemCount = pagedFeedProducts.itemCount
+
+        LaunchedEffect(combinedRefresh, sourceRefresh, mediatorRefresh) {
+            if (
+                combinedRefresh is LoadState.Loading ||
+                sourceRefresh is LoadState.Loading ||
+                mediatorRefresh is LoadState.Loading
+            ) {
+                hasSeenRefreshLoading = true
+            }
+        }
+
+        val feedInitiallyReady = estaFeedInicialListo(
+            itemCount = loadedItemCount,
+            combinedRefresh = combinedRefresh,
+            sourceRefresh = sourceRefresh,
+            mediatorRefresh = mediatorRefresh,
+            hasSeenRefreshLoading = hasSeenRefreshLoading
+        )
+        val metadataReady = initialCategoriesResolved && initialAnnouncementsResolved
+
+        // Si los productos ya terminaron de cargar, no demorar demasiado por anuncios o categorías lentas.
+        LaunchedEffect(feedInitiallyReady, metadataReady) {
+            if (feedInitiallyReady && !metadataReady && !allowMetadataBypass) {
+                delay(2_500L)
+                allowMetadataBypass = true
+            }
+        }
+
+        // Si ya existen productos guardados localmente en Room y la red está lenta, liberar tras 3.5s.
+        LaunchedEffect(loadedItemCount > 0, feedInitiallyReady) {
+            if (loadedItemCount > 0 && !feedInitiallyReady && !allowCachedProductsBypass) {
+                delay(3_500L)
+                allowCachedProductsBypass = true
+            }
+        }
+
+        val readyToReleaseSplash = (feedInitiallyReady && (metadataReady || allowMetadataBypass)) ||
+            (loadedItemCount > 0 && allowCachedProductsBypass)
+
+        LaunchedEffect(readyToReleaseSplash) {
+            if (!readyToReleaseSplash || hasReportedInicioReady) return@LaunchedEffect
+            val coverUrls = pagedFeedProducts.itemSnapshotList.items
+                .asSequence()
+                .take(2)
+                .map { it.productImageUrl() }
+                .filter { it.isNotBlank() && !esUrlDeVideo(it) }
+                .distinct()
+                .toList()
+            if (coverUrls.isNotEmpty()) {
+                val imageLoader = context.imageLoader
+                withTimeoutOrNull(1_200L) {
+                    coroutineScope {
+                        coverUrls.map { url ->
+                            async {
+                                runCatching {
+                                    imageLoader.execute(
+                                        ConfiguracionCacheImagenesCoil.peticionImagenPublicacion(
+                                            context = context,
+                                            imageUrl = url
+                                        )
+                                    )
+                                }
+                            }
+                        }.awaitAll()
+                    }
+                }
+            }
+            hasReportedInicioReady = true
+            onInicioListo()
+        }
 
         val totalCartCount = remember(cartItems) { cartItems.sumOf { it.quantity } }
         val topAndHorizontalInsets = ScaffoldDefaults.contentWindowInsets

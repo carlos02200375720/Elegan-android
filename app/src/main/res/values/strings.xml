@@ -79,4 +79,7 @@
 
     <!-- Menú de categorías y cuenta -->
     <string name="menu_sign_out">Cerrar Sesión</string>
+
+    <!-- Pantalla de inicio (Splash) -->
+    <string name="splash_logo_cd">Elegan</string>
 </resources>

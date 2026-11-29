@@ -163,6 +163,12 @@ class CatalogoViewModel(
             initialValue = null
         )
 
+    private val _initialCategoriesResolved = MutableStateFlow(!autoLoad)
+    val initialCategoriesResolved: StateFlow<Boolean> = _initialCategoriesResolved.asStateFlow()
+
+    private val _initialAnnouncementsResolved = MutableStateFlow(!autoLoad)
+    val initialAnnouncementsResolved: StateFlow<Boolean> = _initialAnnouncementsResolved.asStateFlow()
+
     init {
         if (autoLoad) {
             refreshAnnouncements()
@@ -183,19 +189,31 @@ class CatalogoViewModel(
 
     fun refreshAnnouncements() {
         viewModelScope.launch {
-            repository.refreshAnnouncements()
+            try {
+                repository.refreshAnnouncements()
+            } finally {
+                _initialAnnouncementsResolved.value = true
+            }
         }
     }
 
     fun loadCategoriesOnce() {
         viewModelScope.launch {
-            repository.loadCategoriesOnce()
+            try {
+                repository.loadCategoriesOnce()
+            } finally {
+                _initialCategoriesResolved.value = true
+            }
         }
     }
 
     fun refreshCategories() {
         viewModelScope.launch {
-            repository.refreshCategories()
+            try {
+                repository.refreshCategories()
+            } finally {
+                _initialCategoriesResolved.value = true
+            }
         }
     }
 

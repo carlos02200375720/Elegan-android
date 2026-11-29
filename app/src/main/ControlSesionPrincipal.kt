@@ -2,7 +2,11 @@ package com.example
 
 import android.app.Activity
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -13,9 +17,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.local.AlmacenBloqueoTransferencia
 import com.example.data.local.AlmacenPreferenciasUsuario
 import com.example.data.observability.MonitorErrores
@@ -25,16 +29,38 @@ import com.example.data.remote.MobileSession
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.attemptAutoSignIn
 import com.example.ui.auth.signOutUser
+import com.example.ui.viewmodel.CatalogoViewModel
+import com.example.ui.viewmodel.rememberEleganViewModelFactory
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private const val MAX_SPLASH_CONTENT_WAIT_MS = 12_000L
+
 @Composable
-fun MainApp() {
+fun MainApp(
+    onAppReady: () -> Unit = {}
+) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val viewModelFactory = rememberEleganViewModelFactory()
+    // Se instancia al nivel de MainApp para precargar categorías y anuncios en paralelo
+    // mientras se valida la sesión detrás del splash screen.
+    val catalogoViewModel: CatalogoViewModel = viewModel(factory = viewModelFactory)
+
     var hasPendingTransferLock by remember { mutableStateOf(false) }
     var currentUser by remember { mutableStateOf<AuthUser?>(null) }
     var isSessionReady by remember { mutableStateOf(false) }
     var isGuest by remember { mutableStateOf(false) }
+    var isAppContentReady by remember { mutableStateOf(false) }
+    var hasNotifiedNativeSplash by remember { mutableStateOf(false) }
+    var cameFromAuthScreen by remember { mutableStateOf(false) }
+
+    fun notifyNativeSplashReady() {
+        if (!hasNotifiedNativeSplash) {
+            hasNotifiedNativeSplash = true
+            onAppReady()
+        }
+    }
 
     LaunchedEffect(Unit) {
         val cachedUser = MobileSession.userAsync(context)
@@ -75,6 +101,7 @@ fun MainApp() {
             if (currentUser != null) {
                 currentUser = null
                 isGuest = false
+                isAppContentReady = false
                 AlmacenPreferenciasUsuario.guardarModoInvitado(context, false)
             }
         }
@@ -82,6 +109,26 @@ fun MainApp() {
 
     val activity = context as? Activity
     val isAppContentVisible = isSessionReady && (currentUser != null || isGuest)
+    val isAuthScreenVisible = isSessionReady && currentUser == null && !isGuest
+
+    LaunchedEffect(isAuthScreenVisible) {
+        if (isAuthScreenVisible) {
+            isAppContentReady = false
+            cameFromAuthScreen = true
+            notifyNativeSplashReady()
+        }
+    }
+
+    LaunchedEffect(isAppContentVisible) {
+        if (isAppContentVisible && !isAppContentReady) {
+            delay(MAX_SPLASH_CONTENT_WAIT_MS)
+            if (!isAppContentReady) {
+                isAppContentReady = true
+                notifyNativeSplashReady()
+            }
+        }
+    }
+
     LaunchedEffect(currentUser, isAppContentVisible) {
         MonitorErrores.actualizarUsuario(currentUser?.id, currentUser?.role)
         if (!isAppContentVisible) {
@@ -102,22 +149,20 @@ fun MainApp() {
             if (hasPendingTransferLock) {
                 BackHandler(enabled = true) { }
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.White)
-            )
+            PantallaSplashElegan(mostrarIndicadorCarga = false)
         }
         currentUser == null && !isGuest -> {
             AuthScreen(
                 onAuthSuccess = {
                     isGuest = false
+                    isAppContentReady = false
                     coroutineScope.launch {
                         AlmacenPreferenciasUsuario.guardarModoInvitado(context, false)
                         currentUser = MobileSession.userAsync(context)
                     }
                 },
                 onGuestContinue = {
+                    isAppContentReady = false
                     isGuest = true
                     coroutineScope.launch {
                         AlmacenPreferenciasUsuario.guardarModoInvitado(context, true)
@@ -126,38 +171,68 @@ fun MainApp() {
             )
         }
         else -> {
-            AppContent(
-                isAuthenticated = currentUser != null,
-                onAuthenticated = {
-                    isGuest = false
-                    coroutineScope.launch {
-                        AlmacenPreferenciasUsuario.guardarModoInvitado(context, false)
-                        currentUser = MobileSession.userAsync(context)
-                    }
-                },
-                onSignOut = {
-                    if (isGuest) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                AppContent(
+                    viewModelFactory = viewModelFactory,
+                    catalogoViewModel = catalogoViewModel,
+                    isAuthenticated = currentUser != null,
+                    onInitialContentReady = {
+                        isAppContentReady = true
+                        notifyNativeSplashReady()
+                    },
+                    onAuthenticated = {
                         isGuest = false
                         coroutineScope.launch {
                             AlmacenPreferenciasUsuario.guardarModoInvitado(context, false)
+                            currentUser = MobileSession.userAsync(context)
                         }
-                    } else {
-                        signOutUser(
-                            context = context,
-                            onSignOutComplete = { currentUser = null },
-                            scope = coroutineScope
-                        )
+                    },
+                    onSignOut = {
+                        if (isGuest) {
+                            isGuest = false
+                            isAppContentReady = false
+                            coroutineScope.launch {
+                                AlmacenPreferenciasUsuario.guardarModoInvitado(context, false)
+                            }
+                        } else {
+                            signOutUser(
+                                context = context,
+                                onSignOutComplete = {
+                                    currentUser = null
+                                    isAppContentReady = false
+                                },
+                                scope = coroutineScope
+                            )
+                        }
+                    },
+                    onAccountDeleted = {
+                        currentUser = null
+                        isGuest = false
+                        isAppContentReady = false
+                        coroutineScope.launch {
+                            AlmacenBloqueoTransferencia.limpiarAsync(context)
+                            AlmacenPreferenciasUsuario.limpiarPreferencias(context, conservarVisitorId = false)
+                        }
                     }
-                },
-                onAccountDeleted = {
-                    currentUser = null
-                    isGuest = false
-                    coroutineScope.launch {
-                        AlmacenBloqueoTransferencia.limpiarAsync(context)
-                        AlmacenPreferenciasUsuario.limpiarPreferencias(context, conservarVisitorId = false)
-                    }
+                )
+
+                val mostrarSplashSobreContenido = !isAppContentReady
+                if (mostrarSplashSobreContenido && hasPendingTransferLock) {
+                    BackHandler(enabled = true) { }
                 }
-            )
+
+                AnimatedVisibility(
+                    visible = mostrarSplashSobreContenido,
+                    enter = EnterTransition.None,
+                    exit = if (cameFromAuthScreen) {
+                        fadeOut(animationSpec = tween(durationMillis = 240))
+                    } else {
+                        ExitTransition.None
+                    }
+                ) {
+                    PantallaSplashElegan(mostrarIndicadorCarga = cameFromAuthScreen)
+                }
+            }
         }
     }
 }
