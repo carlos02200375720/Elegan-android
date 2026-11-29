@@ -17,3 +17,5 @@ local.properties
 .env
 *-debug.log
 /public/
+/.aistudio/
+/.build-outputs/
