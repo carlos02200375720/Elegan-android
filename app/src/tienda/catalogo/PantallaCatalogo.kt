@@ -50,7 +50,6 @@ import com.example.ui.components.BannerCatalogoSinConexion
 import com.example.ui.components.ErrorCargaSiguientePagina
 import com.example.ui.components.FinCatalogoPaginado
 import com.example.ui.components.IndicadorCargaSiguientePagina
-import com.example.ui.components.IndicadorSincronizacionEnSegundoPlano
 import com.example.ui.components.LocalEleganNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -98,6 +97,7 @@ fun CatalogoScreen(
     productsError: String? = null,
     onRefreshProducts: () -> Unit = {},
     pagedProducts: LazyPagingItems<Product>? = null,
+    isPagedProductsFresh: Boolean = true,
     searchQuery: String? = null,
     onSearchQueryChange: ((String) -> Unit)? = null
 ) {
@@ -114,7 +114,11 @@ fun CatalogoScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val notifier = LocalEleganNotifier.current
-    val categoryListState = rememberLazyListState()
+    val initialCategoryIndex = remember(selectedCategory, categories) {
+        if (selectedCategory == null) 0
+        else categories.indexOfFirst { it.id == selectedCategory }.coerceAtLeast(0)
+    }
+    val categoryListState = rememberLazyListState(initialFirstVisibleItemIndex = initialCategoryIndex)
     val gridState = rememberLazyGridState()
 
     val resolvedCategoryTitles = remember(categories, categoryTitleById) {
@@ -161,14 +165,46 @@ fun CatalogoScreen(
         }
     }
 
-    val coverSourceProducts = remember(pagedProducts?.itemSnapshotList, products) {
-        val pagedSnapshot = pagedProducts?.itemSnapshotList?.items.orEmpty()
+    val usePagedItems = pagedProducts != null && isPagedProductsFresh && pagedProducts.itemCount > 0
+    val fallbackDisplayProducts = remember(
+        usePagedItems,
+        pagedProducts != null,
+        products,
+        filteredProducts,
+        resolvedCategoryTitles,
+        selectedCategory,
+        activeSearchQuery
+    ) {
+        if (usePagedItems) {
+            emptyList()
+        } else if (pagedProducts != null) {
+            if (products.isNotEmpty() && products.size <= 300) {
+                filtrarProductosCatalogo(
+                    products = products,
+                    categoryTitleById = resolvedCategoryTitles,
+                    selectedCategory = selectedCategory,
+                    query = activeSearchQuery
+                )
+            } else {
+                emptyList()
+            }
+        } else {
+            filteredProducts
+        }
+    }
+
+    val coverSourceProducts = remember(usePagedItems, pagedProducts?.itemSnapshotList, products) {
+        val pagedSnapshot = if (usePagedItems) {
+            pagedProducts?.itemSnapshotList?.items.orEmpty()
+        } else {
+            emptyList()
+        }
         if (pagedSnapshot.isNotEmpty()) pagedSnapshot else products
     }
-    val prefetchProducts = if (pagedProducts != null) {
+    val prefetchProducts = if (usePagedItems && pagedProducts != null) {
         pagedProducts.itemSnapshotList.items
     } else {
-        filteredProducts
+        fallbackDisplayProducts
     }
     val gridHeaderItemCount = remember(categories.isNotEmpty()) {
         (if (categories.isNotEmpty()) 1 else 0) + 1
@@ -246,9 +282,13 @@ fun CatalogoScreen(
 
                 val refreshState = pagedProducts?.loadState?.refresh
                 val appendState = pagedProducts?.loadState?.append
-                val visibleCount = pagedProducts?.itemCount ?: filteredProducts.size
+                val visibleCount = if (usePagedItems && pagedProducts != null) {
+                    pagedProducts.itemCount
+                } else {
+                    fallbackDisplayProducts.size
+                }
                 val isInitialLoading = if (pagedProducts != null) {
-                    refreshState is LoadState.Loading && pagedProducts.itemCount == 0
+                    refreshState is LoadState.Loading && visibleCount == 0
                 } else {
                     isLoadingProducts && products.isEmpty()
                 }
@@ -264,7 +304,7 @@ fun CatalogoScreen(
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     val countText = when {
                         isInitialLoading -> "Cargando prendas..."
-                        pagedProducts != null && appendState != null && !appendState.endOfPaginationReached ->
+                        usePagedItems && appendState != null && !appendState.endOfPaginationReached ->
                             "$visibleCount+ prendas encontradas"
                         else -> "$visibleCount prendas encontradas"
                     }
@@ -308,21 +348,12 @@ fun CatalogoScreen(
                 }
 
                 if (visibleCount > 0) {
-                    val isBackgroundSyncing = if (pagedProducts != null) {
-                        refreshState is LoadState.Loading
-                    } else {
-                        isLoadingProducts
-                    }
                     val hasOfflineRefreshError = if (pagedProducts != null) {
                         refreshState is LoadState.Error
                     } else {
                         !productsError.isNullOrBlank()
                     }
-                    if (isBackgroundSyncing) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            IndicadorSincronizacionEnSegundoPlano()
-                        }
-                    } else if (hasOfflineRefreshError) {
+                    if (hasOfflineRefreshError) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             BannerCatalogoSinConexion(
                                 onRetry = {
@@ -334,7 +365,7 @@ fun CatalogoScreen(
                     }
                 }
 
-                if (pagedProducts != null) {
+                if (usePagedItems && pagedProducts != null) {
                     items(
                         count = pagedProducts.itemCount,
                         key = pagedProducts.itemKey { it.productId() }
@@ -395,7 +426,7 @@ fun CatalogoScreen(
                         null -> Unit
                     }
                 } else {
-                    items(filteredProducts, key = { it.productId() }) { product ->
+                    items(fallbackDisplayProducts, key = { it.productId() }) { product ->
                         val prodId = product.productId()
                         val isSaved = savedProductIds.contains(prodId)
                         val categoryLabel = product.productCategoryDisplayName(resolvedCategoryTitles)

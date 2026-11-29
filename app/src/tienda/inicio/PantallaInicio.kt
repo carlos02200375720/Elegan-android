@@ -73,7 +73,7 @@ fun InicioScreen(
     val listState = rememberLazyListState(prefetchStrategy = prefetchStrategy)
     val context = LocalContext.current
     val notifier = LocalEleganNotifier.current
-    val loadedSnapshotProducts = if (pagedProducts != null) {
+    val loadedSnapshotProducts = if (pagedProducts != null && pagedProducts.itemCount > 0) {
         pagedProducts.itemSnapshotList.items
     } else {
         featuredProducts

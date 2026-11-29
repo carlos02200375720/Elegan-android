@@ -246,8 +246,11 @@ class CatalogoViewModel(
     }
 
     fun loadRecommendedProducts(productId: String) {
+        val isSameProduct = requestedRecommendationsFor == productId
         requestedRecommendationsFor = productId
-        _recommendedProducts.value = emptyList()
+        if (!isSameProduct || productId.isBlank()) {
+            _recommendedProducts.value = emptyList()
+        }
         if (productId.isBlank()) return
         viewModelScope.launch {
             try {

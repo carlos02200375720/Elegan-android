@@ -104,7 +104,9 @@ fun ProductoScreen(
     val pagerState = rememberPagerState(pageCount = { mediaItems.size })
 
     LaunchedEffect(productId) {
-        listState.scrollToItem(0)
+        if (listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0) {
+            listState.scrollToItem(0)
+        }
         if (pagerState.currentPage != 0 && mediaItems.isNotEmpty()) {
             pagerState.scrollToPage(0)
         }

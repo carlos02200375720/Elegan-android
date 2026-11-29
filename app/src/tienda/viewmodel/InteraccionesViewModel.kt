@@ -55,7 +55,7 @@ class InteraccionesViewModel(
         if (savedIds.isEmpty()) emptyList() else allProducts.filter { it.productId() in savedIds }
     }
         .flowOn(computationDispatcher)
-        .stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5000L), initialValue = emptyList())
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
 
     val likedPublicationIds: StateFlow<Set<String>> = repository.observeLikedPublicationIds()
         .catch { error ->
@@ -89,7 +89,7 @@ class InteraccionesViewModel(
             MonitorErrores.registrarError("EleganInteracciones", "No se pudieron cargar las estadísticas de publicaciones.", error)
             emit(emptyMap())
         }
-        .stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5000L), initialValue = emptyMap())
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyMap())
 
     private val visibleProductIds = MutableStateFlow<List<String>>(emptyList())
     private val countsFetchedAtMs = ConcurrentHashMap<String, Long>()

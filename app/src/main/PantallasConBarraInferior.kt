@@ -1,26 +1,35 @@
 package com.example
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.paging.LoadState
-import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.LazyPagingItems
 import coil.imageLoader
 import com.example.data.media.ConfiguracionCacheImagenesCoil
 import com.example.data.model.AnnouncementDestination
+import com.example.data.model.Product
 import com.example.data.model.announcementDestination
 import com.example.data.model.esUrlDeVideo
 import com.example.data.model.productColors
@@ -40,14 +49,66 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
+@Composable
+private fun ContenedorConBarraInferior(
+    currentRoute: RutaApp,
+    cartItemCount: Long,
+    aplicarStatusBarPadding: Boolean,
+    onNavigateToInicio: () -> Unit,
+    onNavigateToCatalogo: () -> Unit,
+    onNavigateToCarrito: () -> Unit,
+    onNavigateToChats: () -> Unit,
+    onNavigateToPerfil: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val topAndHorizontalInsets = ScaffoldDefaults.contentWindowInsets
+        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.White)
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .consumeWindowInsets(WindowInsets.navigationBars)
+                .then(
+                    if (aplicarStatusBarPadding) {
+                        Modifier.windowInsetsPadding(topAndHorizontalInsets)
+                    } else {
+                        Modifier
+                    }
+                )
+        ) {
+            content()
+        }
+        EleganBottomBar(
+            currentRoute = currentRoute,
+            cartItemCount = cartItemCount,
+            onNavigateToInicio = onNavigateToInicio,
+            onNavigateToCatalogo = onNavigateToCatalogo,
+            onNavigateToCarrito = onNavigateToCarrito,
+            onNavigateToChats = onNavigateToChats,
+            onNavigateToPerfil = onNavigateToPerfil
+        )
+    }
+}
+
 internal fun NavGraphBuilder.registrarRutasConBarraInferior(
     catalogoViewModel: CatalogoViewModel,
     interaccionesViewModel: InteraccionesViewModel,
     carritoYPedidosViewModel: CarritoYPedidosViewModel,
     perfilYSoporteViewModel: PerfilYSoporteViewModel,
+    pagedFeedProducts: LazyPagingItems<Product>,
+    pagedCatalogProducts: LazyPagingItems<Product>,
+    isCatalogPagingFreshProvider: () -> Boolean = { true },
+    totalCartCountProvider: () -> Long,
     isAuthenticated: Boolean,
     onRequireAuth: (String, () -> Unit) -> Unit,
     onNavigateTo: (RutaApp) -> Unit,
+    onNavigateToCatalogoTab: () -> Unit,
     requestedProfileSection: () -> String?,
     onProfileSectionConsumed: () -> Unit,
     onSignOut: () -> Unit,
@@ -56,14 +117,12 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
     composable<RutaApp.Inicio> {
         val context = LocalContext.current
         val inStockProducts by catalogoViewModel.inStockProducts.collectAsStateWithLifecycle()
-        val pagedFeedProducts = catalogoViewModel.pagedFeedProducts.collectAsLazyPagingItems()
         val announcements by catalogoViewModel.announcements.collectAsStateWithLifecycle()
         val categories by catalogoViewModel.categories.collectAsStateWithLifecycle()
         val initialCategoriesResolved by catalogoViewModel.initialCategoriesResolved.collectAsStateWithLifecycle()
         val initialAnnouncementsResolved by catalogoViewModel.initialAnnouncementsResolved.collectAsStateWithLifecycle()
         val isLoadingProducts by catalogoViewModel.isLoadingProducts.collectAsStateWithLifecycle()
         val productsError by catalogoViewModel.productsError.collectAsStateWithLifecycle()
-        val cartItems by carritoYPedidosViewModel.cartItems.collectAsStateWithLifecycle()
         val userProfile by perfilYSoporteViewModel.userProfile.collectAsStateWithLifecycle()
         val sessionUser by perfilYSoporteViewModel.sessionUser.collectAsStateWithLifecycle()
         val savedProductIds by interaccionesViewModel.savedProductIds.collectAsStateWithLifecycle()
@@ -151,14 +210,17 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
             onInicioListo()
         }
 
-        val totalCartCount = remember(cartItems) { cartItems.sumOf { it.quantity } }
-        val topAndHorizontalInsets = ScaffoldDefaults.contentWindowInsets
-            .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+        val totalCartCount = totalCartCountProvider()
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(topAndHorizontalInsets)
+        ContenedorConBarraInferior(
+            currentRoute = RutaApp.Inicio,
+            cartItemCount = totalCartCount,
+            aplicarStatusBarPadding = true,
+            onNavigateToInicio = { onNavigateTo(RutaApp.Inicio) },
+            onNavigateToCatalogo = onNavigateToCatalogoTab,
+            onNavigateToCarrito = { onNavigateTo(RutaApp.Carrito) },
+            onNavigateToChats = { onNavigateTo(RutaApp.Chats) },
+            onNavigateToPerfil = { onNavigateTo(RutaApp.Perfil) }
         ) {
             InicioScreen(
                 featuredProducts = inStockProducts,
@@ -258,24 +320,25 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
 
     composable<RutaApp.Catalogo> {
         val inStockProducts by catalogoViewModel.inStockProducts.collectAsStateWithLifecycle()
-        val pagedCatalogProducts = catalogoViewModel.pagedCatalogProducts.collectAsLazyPagingItems()
         val categories by catalogoViewModel.categories.collectAsStateWithLifecycle()
         val categoryTitleById by catalogoViewModel.categoryTitleById.collectAsStateWithLifecycle()
         val selectedCategory by catalogoViewModel.selectedCategory.collectAsStateWithLifecycle()
         val searchQuery by catalogoViewModel.searchQuery.collectAsStateWithLifecycle()
         val isLoadingProducts by catalogoViewModel.isLoadingProducts.collectAsStateWithLifecycle()
         val productsError by catalogoViewModel.productsError.collectAsStateWithLifecycle()
-        val cartItems by carritoYPedidosViewModel.cartItems.collectAsStateWithLifecycle()
         val savedProductIds by interaccionesViewModel.savedProductIds.collectAsStateWithLifecycle()
 
-        val totalCartCount = remember(cartItems) { cartItems.sumOf { it.quantity } }
-        val topAndHorizontalInsets = ScaffoldDefaults.contentWindowInsets
-            .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+        val totalCartCount = totalCartCountProvider()
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(topAndHorizontalInsets)
+        ContenedorConBarraInferior(
+            currentRoute = RutaApp.Catalogo,
+            cartItemCount = totalCartCount,
+            aplicarStatusBarPadding = true,
+            onNavigateToInicio = { onNavigateTo(RutaApp.Inicio) },
+            onNavigateToCatalogo = onNavigateToCatalogoTab,
+            onNavigateToCarrito = { onNavigateTo(RutaApp.Carrito) },
+            onNavigateToChats = { onNavigateTo(RutaApp.Chats) },
+            onNavigateToPerfil = { onNavigateTo(RutaApp.Perfil) }
         ) {
             CatalogoScreen(
                 products = inStockProducts,
@@ -312,6 +375,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                     catalogoViewModel.refreshCategories()
                 },
                 pagedProducts = pagedCatalogProducts,
+                isPagedProductsFresh = isCatalogPagingFreshProvider(),
                 searchQuery = searchQuery,
                 onSearchQueryChange = catalogoViewModel::setSearchQuery
             )
@@ -320,19 +384,27 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
 
     composable<RutaApp.Perfil> {
         val products by catalogoViewModel.products.collectAsStateWithLifecycle()
-        val cartItems by carritoYPedidosViewModel.cartItems.collectAsStateWithLifecycle()
         val orders by carritoYPedidosViewModel.orders.collectAsStateWithLifecycle()
         val userProfile by perfilYSoporteViewModel.userProfile.collectAsStateWithLifecycle()
         val sessionUser by perfilYSoporteViewModel.sessionUser.collectAsStateWithLifecycle()
         val savedProducts by interaccionesViewModel.savedProducts.collectAsStateWithLifecycle()
 
-        val totalCartCount = remember(cartItems) { cartItems.sumOf { it.quantity } }
+        val totalCartCount = totalCartCountProvider()
 
         LaunchedEffect(Unit) {
             carritoYPedidosViewModel.refreshOrders()
         }
 
-        Box(modifier = Modifier.fillMaxSize()) {
+        ContenedorConBarraInferior(
+            currentRoute = RutaApp.Perfil,
+            cartItemCount = totalCartCount,
+            aplicarStatusBarPadding = false,
+            onNavigateToInicio = { onNavigateTo(RutaApp.Inicio) },
+            onNavigateToCatalogo = onNavigateToCatalogoTab,
+            onNavigateToCarrito = { onNavigateTo(RutaApp.Carrito) },
+            onNavigateToChats = { onNavigateTo(RutaApp.Chats) },
+            onNavigateToPerfil = { onNavigateTo(RutaApp.Perfil) }
+        ) {
             PerfilScreen(
                 userProfile = userProfile,
                 orders = orders,

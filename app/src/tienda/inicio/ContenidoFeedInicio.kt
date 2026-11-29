@@ -43,7 +43,6 @@ import com.example.ui.components.BannerCatalogoSinConexion
 import com.example.ui.components.ErrorCargaSiguientePagina
 import com.example.ui.components.FinCatalogoPaginado
 import com.example.ui.components.IndicadorCargaSiguientePagina
-import com.example.ui.components.IndicadorSincronizacionEnSegundoPlano
 import com.example.ui.theme.EleganBurgundy
 import com.example.ui.theme.EleganCharcoal
 
@@ -138,8 +137,9 @@ internal fun ContenidoFeedInicio(
             }
 
             val refreshState = pagedProducts?.loadState?.refresh
-            val effectiveIsEmpty = if (pagedProducts != null) {
-                pagedProducts.itemCount == 0
+            val usePagedItems = pagedProducts != null && pagedProducts.itemCount > 0
+            val effectiveIsEmpty = if (usePagedItems) {
+                false
             } else {
                 featuredProducts.isEmpty()
             }
@@ -201,11 +201,7 @@ internal fun ContenidoFeedInicio(
                 }
             }
 
-            if (!effectiveIsEmpty && effectiveIsLoading) {
-                item(key = "feed_background_sync", contentType = "paging_status") {
-                    IndicadorSincronizacionEnSegundoPlano(modifier = feedItemModifier)
-                }
-            } else if (!effectiveIsEmpty && !effectiveError.isNullOrBlank()) {
+            if (!effectiveIsEmpty && !effectiveError.isNullOrBlank()) {
                 item(key = "feed_offline_banner", contentType = "paging_status") {
                     BannerCatalogoSinConexion(
                         onRetry = {
@@ -217,7 +213,7 @@ internal fun ContenidoFeedInicio(
                 }
             }
 
-            if (pagedProducts != null) {
+            if (usePagedItems && pagedProducts != null) {
                 items(
                     count = pagedProducts.itemCount,
                     key = pagedProducts.itemKey { prod -> prod.productId() },

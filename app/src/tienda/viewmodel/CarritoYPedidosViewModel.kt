@@ -52,6 +52,9 @@ class CarritoYPedidosViewModel(
     private val _cashOnDeliveryConfig = MutableStateFlow(CashOnDeliveryConfig())
     val cashOnDeliveryConfig: StateFlow<CashOnDeliveryConfig> = _cashOnDeliveryConfig.asStateFlow()
 
+    private val _bankAccounts = MutableStateFlow<List<BankAccountInfo>>(emptyList())
+    val bankAccounts: StateFlow<List<BankAccountInfo>> = _bankAccounts.asStateFlow()
+
     private val _selectedCartItemIds = MutableStateFlow<Set<String>>(emptySet())
     val selectedCartItemIds: StateFlow<Set<String>> = _selectedCartItemIds.asStateFlow()
 
@@ -82,6 +85,7 @@ class CarritoYPedidosViewModel(
     init {
         if (autoLoad) {
             loadCashOnDeliveryConfig()
+            loadBankAccounts {}
             refreshCart()
             refreshOrders()
         }
@@ -236,7 +240,9 @@ class CarritoYPedidosViewModel(
     fun loadBankAccounts(onResult: (Result<List<BankAccountInfo>>) -> Unit) {
         viewModelScope.launch {
             try {
-                onResult(Result.success(repository.getBankAccounts()))
+                val accounts = repository.getBankAccounts()
+                _bankAccounts.value = accounts
+                onResult(Result.success(accounts))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

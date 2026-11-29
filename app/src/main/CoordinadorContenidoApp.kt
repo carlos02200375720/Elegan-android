@@ -1,34 +1,24 @@
 package com.example
 
-import android.content.Context
-import android.content.ContextWrapper
-import android.graphics.Color as AndroidColor
-import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -36,7 +26,10 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.paging.LoadState
+import androidx.paging.compose.collectAsLazyPagingItems
 import com.example.data.local.AlmacenBloqueoTransferencia
+import com.example.data.model.productCategory
 import com.example.data.observability.MonitorErrores
 import com.example.data.remote.AccionRefrescoTiempoReal
 import com.example.data.remote.CoordinadorEventosTiempoReal
@@ -51,7 +44,9 @@ import com.example.ui.viewmodel.CatalogoViewModel
 import com.example.ui.viewmodel.InteraccionesViewModel
 import com.example.ui.viewmodel.PerfilYSoporteViewModel
 import com.example.ui.viewmodel.rememberEleganViewModelFactory
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun AppContent(
@@ -148,28 +143,44 @@ fun AppContent(
     }
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination.aRutaApp(fallback = startDestination)
-    val isProductoRoute = currentRoute is RutaApp.Producto
-    val componentActivity = remember(context) { context.buscarComponentActivity() }
-
-    DisposableEffect(componentActivity, isProductoRoute, isAuthenticated) {
-        if (componentActivity != null) {
-            aplicarEstiloBarraEstado(
-                activity = componentActivity,
-                barraTransparente = isProductoRoute
-            )
-        }
-        onDispose {
-            if (isProductoRoute && componentActivity != null) {
-                aplicarEstiloBarraEstado(
-                    activity = componentActivity,
-                    barraTransparente = false
-                )
-            }
-        }
-    }
 
     val cartItems by carritoYPedidosViewModel.cartItems.collectAsStateWithLifecycle()
     val totalCartCount = remember(cartItems) { cartItems.sumOf { it.quantity } }
+    // Se recolectan a nivel de AppContent para mantener los datos de Paging 3 listos
+    // antes de entrar a Inicio o Catálogo y evitar parpadeos de carga al navegar.
+    val pagedFeedProducts = catalogoViewModel.pagedFeedProducts.collectAsLazyPagingItems()
+    val pagedCatalogProducts = catalogoViewModel.pagedCatalogProducts.collectAsLazyPagingItems()
+    val selectedCatalogCategory by catalogoViewModel.selectedCategory.collectAsStateWithLifecycle()
+    val catalogSearchQuery by catalogoViewModel.searchQuery.collectAsStateWithLifecycle()
+    val currentCatalogFilter = selectedCatalogCategory to catalogSearchQuery.trim()
+    var settledCatalogFilter by remember { mutableStateOf(currentCatalogFilter) }
+
+    LaunchedEffect(currentCatalogFilter) {
+        if (settledCatalogFilter == currentCatalogFilter) return@LaunchedEffect
+        val initialItems = pagedCatalogProducts.itemSnapshotList.items
+        var sawLoading = pagedCatalogProducts.loadState.refresh is LoadState.Loading
+        val settledFast = withTimeoutOrNull(300L) {
+            snapshotFlow {
+                pagedCatalogProducts.loadState.refresh to pagedCatalogProducts.itemSnapshotList.items
+            }.first { (refreshState, items) ->
+                if (refreshState is LoadState.Loading) {
+                    sawLoading = true
+                    return@first false
+                }
+                val itemsChanged = items != initialItems
+                val categoryMatches = selectedCatalogCategory == null ||
+                    items.all { it.productCategory() == selectedCatalogCategory }
+                (sawLoading || itemsChanged) && categoryMatches
+            }
+            true
+        } ?: false
+        if (!settledFast && pagedCatalogProducts.loadState.refresh is LoadState.Loading) {
+            snapshotFlow { pagedCatalogProducts.loadState.refresh }
+                .first { it !is LoadState.Loading }
+        }
+        settledCatalogFilter = currentCatalogFilter
+    }
+    val isCatalogPagingFresh = settledCatalogFilter == currentCatalogFilter
 
     var requestedProfileSection by remember { mutableStateOf<String?>(null) }
 
@@ -218,6 +229,7 @@ fun AppContent(
 
     fun navegarAPestana(destino: RutaApp) {
         if (activeTransferLock != null) return
+        if (currentRoute == destino) return
         if (destino == RutaApp.Inicio) {
             val popped = navController.popBackStack<RutaApp.Inicio>(inclusive = false)
             if (!popped) {
@@ -231,8 +243,7 @@ fun AppContent(
         val hasInicio = runCatching { navController.getBackStackEntry<RutaApp.Inicio>() }.isSuccess
         navController.navigate(destino) {
             if (hasInicio) {
-                popUpTo<RutaApp.Inicio> { saveState = true }
-                restoreState = true
+                popUpTo<RutaApp.Inicio> { inclusive = false }
             }
             launchSingleTop = true
         }
@@ -241,6 +252,9 @@ fun AppContent(
     fun navigateTo(destino: RutaApp) {
         // Mientras el bloqueo de transferencia esté activo, no se permite navegar fuera de Verificación.
         if (activeTransferLock != null && destino != RutaApp.Verificacion) {
+            return
+        }
+        if (destino !is RutaApp.Producto && currentRoute == destino) {
             return
         }
         if (destino.tieneBarraInferior()) {
@@ -279,99 +293,83 @@ fun AppContent(
                 .fillMaxSize()
                 .background(Color.White)
         ) {
-            Scaffold(
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                containerColor = Color.White,
-                bottomBar = {
-                    if (currentRoute.tieneBarraInferior()) {
-                        EleganBottomBar(
-                            currentRoute = currentRoute,
-                            cartItemCount = totalCartCount,
-                            onNavigateToInicio = { navigateTo(RutaApp.Inicio) },
-                            onNavigateToCatalogo = {
-                                catalogoViewModel.setCategory(null)
-                                navigateTo(RutaApp.Catalogo)
-                            },
-                            onNavigateToCarrito = { navigateTo(RutaApp.Carrito) },
-                            onNavigateToChats = { navigateTo(RutaApp.Chats) },
-                            onNavigateToPerfil = { navigateTo(RutaApp.Perfil) }
+            NavHost(
+                navController = navController,
+                startDestination = startDestination,
+                modifier = Modifier.fillMaxSize(),
+                enterTransition = {
+                    obtenerEnterTransition(destino = targetState.destination.aRutaApp())
+                },
+                exitTransition = {
+                    obtenerExitTransition(origen = initialState.destination.aRutaApp())
+                },
+                popEnterTransition = { obtenerPopEnterTransition() },
+                popExitTransition = {
+                    obtenerPopExitTransition(origen = initialState.destination.aRutaApp())
+                }
+            ) {
+                val handleSignOut: () -> Unit = {
+                    if (isAuthenticated) {
+                        perfilYSoporteViewModel.clearUserSessionData(
+                            onCleared = { carritoYPedidosViewModel.clearOrderState() },
+                            onComplete = onSignOut
                         )
+                    } else {
+                        onSignOut()
                     }
                 }
-            ) { innerPadding ->
-                NavHost(
-                    navController = navController,
-                    startDestination = startDestination,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .consumeWindowInsets(innerPadding),
-                    enterTransition = {
-                        obtenerEnterTransition(destino = targetState.destination.aRutaApp())
+                registrarRutasConBarraInferior(
+                    catalogoViewModel = catalogoViewModel,
+                    interaccionesViewModel = interaccionesViewModel,
+                    carritoYPedidosViewModel = carritoYPedidosViewModel,
+                    perfilYSoporteViewModel = perfilYSoporteViewModel,
+                    pagedFeedProducts = pagedFeedProducts,
+                    pagedCatalogProducts = pagedCatalogProducts,
+                    isCatalogPagingFreshProvider = { isCatalogPagingFresh },
+                    totalCartCountProvider = { totalCartCount },
+                    isAuthenticated = isAuthenticated,
+                    onRequireAuth = ::requireRegisteredUser,
+                    onNavigateTo = ::navigateTo,
+                    onNavigateToCatalogoTab = {
+                        catalogoViewModel.setCategory(null)
+                        navigateTo(RutaApp.Catalogo)
                     },
-                    exitTransition = {
-                        obtenerExitTransition(origen = initialState.destination.aRutaApp())
+                    requestedProfileSection = { requestedProfileSection },
+                    onProfileSectionConsumed = { requestedProfileSection = null },
+                    onSignOut = handleSignOut,
+                    onInicioListo = ::notifyInitialContentReady
+                )
+                registrarRutasSecundarias(
+                    catalogoViewModel = catalogoViewModel,
+                    interaccionesViewModel = interaccionesViewModel,
+                    carritoYPedidosViewModel = carritoYPedidosViewModel,
+                    perfilYSoporteViewModel = perfilYSoporteViewModel,
+                    isAuthenticated = isAuthenticated,
+                    activeTransferLock = { activeTransferLock },
+                    onRequireAuth = ::requireRegisteredUser,
+                    onNavigateTo = ::navigateTo,
+                    onBack = ::navigateBack,
+                    onNavigateToPerfilOrders = {
+                        requestedProfileSection = "orders"
+                        navigateTo(RutaApp.Perfil)
                     },
-                    popEnterTransition = { obtenerPopEnterTransition() },
-                    popExitTransition = {
-                        obtenerPopExitTransition(origen = initialState.destination.aRutaApp())
-                    }
-                ) {
-                    val handleSignOut: () -> Unit = {
-                        if (isAuthenticated) {
-                            perfilYSoporteViewModel.clearUserSessionData(
-                                onCleared = { carritoYPedidosViewModel.clearOrderState() },
-                                onComplete = onSignOut
-                            )
-                        } else {
-                            onSignOut()
+                    onTransferLockChanged = { activeTransferLock = it },
+                    onTransferLockCleared = {
+                        activeTransferLock = null
+                        coroutineScope.launch {
+                            AlmacenBloqueoTransferencia.limpiarAsync(context)
                         }
-                    }
-                    registrarRutasConBarraInferior(
-                        catalogoViewModel = catalogoViewModel,
-                        interaccionesViewModel = interaccionesViewModel,
-                        carritoYPedidosViewModel = carritoYPedidosViewModel,
-                        perfilYSoporteViewModel = perfilYSoporteViewModel,
-                        isAuthenticated = isAuthenticated,
-                        onRequireAuth = ::requireRegisteredUser,
-                        onNavigateTo = ::navigateTo,
-                        requestedProfileSection = { requestedProfileSection },
-                        onProfileSectionConsumed = { requestedProfileSection = null },
-                        onSignOut = handleSignOut,
-                        onInicioListo = ::notifyInitialContentReady
-                    )
-                    registrarRutasSecundarias(
-                        catalogoViewModel = catalogoViewModel,
-                        interaccionesViewModel = interaccionesViewModel,
-                        carritoYPedidosViewModel = carritoYPedidosViewModel,
-                        perfilYSoporteViewModel = perfilYSoporteViewModel,
-                        isAuthenticated = isAuthenticated,
-                        activeTransferLock = { activeTransferLock },
-                        onRequireAuth = ::requireRegisteredUser,
-                        onNavigateTo = ::navigateTo,
-                        onBack = ::navigateBack,
-                        onNavigateToPerfilOrders = {
-                            requestedProfileSection = "orders"
-                            navigateTo(RutaApp.Perfil)
-                        },
-                        onTransferLockChanged = { activeTransferLock = it },
-                        onTransferLockCleared = {
-                            activeTransferLock = null
-                            coroutineScope.launch {
-                                AlmacenBloqueoTransferencia.limpiarAsync(context)
-                            }
-                        },
-                        onTransferPaymentConfirmed = {
-                            activeTransferLock = null
-                            coroutineScope.launch {
-                                AlmacenBloqueoTransferencia.limpiarAsync(context)
-                            }
-                            navigateTo(RutaApp.Gracia)
-                        },
-                        onSignOut = handleSignOut,
-                        onAccountDeleted = onAccountDeleted
-                    )
-                }
+                    },
+                    onTransferPaymentConfirmed = {
+                        activeTransferLock = null
+                        coroutineScope.launch {
+                            AlmacenBloqueoTransferencia.limpiarAsync(context)
+                        }
+                        navigateTo(RutaApp.Gracia)
+                    },
+                    onSignOut = handleSignOut,
+                    onAccountDeleted = onAccountDeleted
+                )
             }
 
             val hasBottomBarOverlay = currentRoute.tieneBarraInferior() ||
@@ -407,30 +405,4 @@ fun AppContent(
             }
         )
     }
-}
-
-private fun Context.buscarComponentActivity(): ComponentActivity? {
-    var current: Context? = this
-    while (current is ContextWrapper) {
-        if (current is ComponentActivity) return current
-        current = current.baseContext
-    }
-    return current as? ComponentActivity
-}
-
-private fun aplicarEstiloBarraEstado(
-    activity: ComponentActivity,
-    barraTransparente: Boolean
-) {
-    activity.enableEdgeToEdge(
-        statusBarStyle = if (barraTransparente) {
-            SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
-        } else {
-            SystemBarStyle.light(AndroidColor.WHITE, AndroidColor.WHITE)
-        },
-        navigationBarStyle = SystemBarStyle.light(AndroidColor.WHITE, AndroidColor.WHITE)
-    )
-    val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-    controller.isAppearanceLightStatusBars = true
-    controller.isAppearanceLightNavigationBars = true
 }

@@ -287,9 +287,13 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
         val effectiveShipping = if (checkoutSummary.total > 0.0 || currentLock == null) checkoutSummary.shipping else currentLock.shipping
         val effectiveTotal = if (checkoutSummary.total > 0.0 || currentLock == null) checkoutSummary.total else currentLock.total
 
+        val cachedBankAccounts by carritoYPedidosViewModel.bankAccounts.collectAsStateWithLifecycle()
         var bankAccounts by remember {
-            mutableStateOf<List<BankAccountInfo>>(currentLock?.bankAccounts.orEmpty())
+            mutableStateOf<List<BankAccountInfo>>(
+                currentLock?.bankAccounts?.takeIf { it.isNotEmpty() } ?: cachedBankAccounts
+            )
         }
+        val effectiveBankAccounts = bankAccounts.ifEmpty { cachedBankAccounts }
         var isSubmittingPayment by remember { mutableStateOf(false) }
         var paymentError by remember { mutableStateOf<String?>(null) }
         var pendingTransferOrderId by remember {
@@ -334,7 +338,7 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
                 shipping = effectiveShipping,
                 total = effectiveTotal,
                 userProfile = userProfile,
-                bankAccounts = bankAccounts,
+                bankAccounts = effectiveBankAccounts,
                 currentUserId = sessionUser?.effectiveId.orEmpty(),
                 sessionUserName = sessionUser?.name.orEmpty(),
                 sessionUserEmail = sessionUser?.email.orEmpty(),

@@ -31,11 +31,11 @@ class PerfilYSoporteViewModel(
 
     val messages: StateFlow<List<SupportMessage>> = repository.observeMessages()
         .catch { emit(emptyList()) }
-        .stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5000L), initialValue = emptyList())
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
 
     val userProfile: StateFlow<UserProfile?> = repository.observeUserProfile()
         .catch { emit(null) }
-        .stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5000L), initialValue = null)
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = null)
 
     init {
         if (autoLoad) {
