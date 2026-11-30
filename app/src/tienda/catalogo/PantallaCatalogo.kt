@@ -86,6 +86,7 @@ fun CatalogoScreen(
     onCategoryChange: (String?) -> Unit,
     onNavigateToMenu: () -> Unit,
     onProductClick: (Product) -> Unit,
+    onRecommendedProductClick: (Product) -> Unit = onProductClick,
     onQuickAddToCart: (Product) -> Unit = {},
     cartItemCount: Long = 0L,
     onNavigateToCart: () -> Unit = {},
@@ -288,6 +289,7 @@ fun CatalogoScreen(
                             categories = categories,
                             savedProductIds = savedProductIds,
                             onProductClick = onProductClick,
+                            onRecommendationClick = onRecommendedProductClick,
                             onToggleSaveProduct = { productId, _ ->
                                 onToggleSaveProduct(productId)
                             },
