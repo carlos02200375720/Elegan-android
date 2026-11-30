@@ -20,5 +20,6 @@ internal data class PendingLearningEventEntity(
     val sessionId: String,
     val visitorId: String,
     val userId: String?,
+    val modelVersion: String? = null,
     val createdAt: Long = System.currentTimeMillis()
 )
