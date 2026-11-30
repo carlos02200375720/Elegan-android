@@ -36,7 +36,6 @@ import com.example.ui.components.LocalEleganNotifier
 @Composable
 fun InicioScreen(
     featuredProducts: List<Product>,
-    recommendedProducts: List<Product> = emptyList(),
     categories: List<CategoryItem> = emptyList(),
     announcements: List<Announcement> = emptyList(),
     userProfile: UserProfile? = null,
@@ -68,7 +67,8 @@ fun InicioScreen(
     productsError: String? = null,
     onRefreshProducts: () -> Unit = {},
     onVisibleProductsChanged: (List<String>) -> Unit = {},
-    pagedProducts: LazyPagingItems<Product>? = null
+    pagedProducts: LazyPagingItems<Product>? = null,
+    recommendedProducts: List<Product> = emptyList()
 ) {
     val prefetchStrategy = remember { LazyListPrefetchStrategy(nestedPrefetchItemCount = 3) }
     val listState = rememberLazyListState(prefetchStrategy = prefetchStrategy)
