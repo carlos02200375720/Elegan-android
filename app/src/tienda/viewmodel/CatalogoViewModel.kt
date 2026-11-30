@@ -344,7 +344,7 @@ class CatalogoViewModel(
                     productId = productId,
                     placement = placement,
                     source = "recommendation",
-                    modelVersion = repository.getRecommendationModelVersion(placement)
+                    modelVersion = repository.getRecommendationModelVersion(placement, productId)
                 )
             } catch (e: CancellationException) {
                 throw e
