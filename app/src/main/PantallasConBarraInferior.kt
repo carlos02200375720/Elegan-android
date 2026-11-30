@@ -313,7 +313,6 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                 },
                 onRecommendedProductClick = { prod ->
                     catalogoViewModel.recordRecommendationClick(prod.productId(), "home")
-                    catalogoViewModel.recordProductView(prod.productId(), "home")
                     catalogoViewModel.selectProduct(prod)
                     onNavigateTo(RutaApp.Producto(prod.productId()))
                 },
@@ -375,7 +374,6 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                 },
                 onRecommendedProductClick = { prod ->
                     catalogoViewModel.recordRecommendationClick(prod.productId(), "catalog")
-                    catalogoViewModel.recordProductView(prod.productId(), "catalog")
                     catalogoViewModel.selectProduct(prod)
                     onNavigateTo(RutaApp.Producto(prod.productId()))
                 },
