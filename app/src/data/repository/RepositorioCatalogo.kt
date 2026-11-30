@@ -343,7 +343,7 @@ internal class RepositorioCatalogo(
             "recommendation_impression",
             "recommendation_click"
         )
-        require(events.all { (it["eventType"] as? String) in allowedTypes }) {
+        require(events.all { event -> (event["eventType"] as? String)?.let(allowedTypes::contains) == true }) {
             "Este canal solo admite eventos analíticos que no estén registrados por operaciones existentes."
         }
         val visitorId = visitorIdProvider()?.takeIf { it.isNotBlank() }
