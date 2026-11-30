@@ -121,6 +121,14 @@ internal interface EleganAuthApi {
         @Query("limit") limit: Int = 12
     ): Map<String, Any?>
 
+    @GET("api/movil/products/recommendations")
+    suspend fun recommendations(
+        @Header("Authorization") authorization: String?,
+        @Query("placement") placement: String,
+        @Query("limit") limit: Int = 12,
+        @Query("category") category: String? = null
+    ): Map<String, Any?>
+
     @GET("api/movil/categories")
     suspend fun categories(): Map<String, Any?>
 
