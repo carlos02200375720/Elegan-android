@@ -36,6 +36,7 @@ import com.example.ui.components.LocalEleganNotifier
 @Composable
 fun InicioScreen(
     featuredProducts: List<Product>,
+    recommendedProducts: List<Product> = emptyList(),
     categories: List<CategoryItem> = emptyList(),
     announcements: List<Announcement> = emptyList(),
     userProfile: UserProfile? = null,
@@ -170,6 +171,7 @@ fun InicioScreen(
         ContenidoFeedInicio(
             listState = listState,
             featuredProducts = loadedSnapshotProducts,
+            recommendedProducts = recommendedProducts,
             pagedProducts = pagedProducts,
             categories = categories,
             announcements = announcements,
