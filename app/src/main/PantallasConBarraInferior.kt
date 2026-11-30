@@ -326,7 +326,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                     catalogoViewModel.refreshCategories()
                     catalogoViewModel.loadHomeRecommendations()
                 },
-                onVisibleProductsChanged = interaccionesViewModel::onVisibleProductsChanged,
+                onVisibleProductsChanged = { ids -> interaccionesViewModel.onVisibleProductsChanged(ids, placement = "home") },
                 pagedProducts = pagedFeedProducts
             )
         }
