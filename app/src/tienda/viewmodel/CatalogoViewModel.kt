@@ -275,6 +275,23 @@ class CatalogoViewModel(
         }
     }
 
+    fun recordProductView(productId: String, source: String) {
+        if (productId.isBlank()) return
+        viewModelScope.launch {
+            try {
+                repository.recordProductView(productId, source)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                MonitorErrores.registrarAdvertencia(
+                    "EleganRecommendations",
+                    "No se pudo registrar la visita al producto.",
+                    e
+                )
+            }
+        }
+    }
+
     fun loadCatalogRecommendations(category: String?) {
         val request = ++catalogRecommendationRequest
         viewModelScope.launch {
