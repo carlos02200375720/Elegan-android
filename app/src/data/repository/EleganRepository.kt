@@ -6,6 +6,7 @@ import androidx.paging.PagingData
 import com.example.data.error.ErrorApi
 import com.example.data.error.ResultWrapper
 import com.example.data.local.EleganDatabase
+import com.example.data.local.AlmacenPreferenciasUsuario
 import com.example.data.model.Announcement
 import com.example.data.model.BankAccountInfo
 import com.example.data.model.CartItem
@@ -41,7 +42,10 @@ class EleganRepository internal constructor(
         appContext = context.applicationContext,
         catalogoRepo = RepositorioCatalogo(
             databaseProvider = { EleganDatabase.getInstance(context.applicationContext) },
-            tokenProvider = { MobileSession.token(context.applicationContext) }
+            tokenProvider = { MobileSession.token(context.applicationContext) },
+            visitorIdProvider = {
+                AlmacenPreferenciasUsuario.obtenerOGenerarVisitorId(context.applicationContext)
+            }
         ),
         categoriasRepo = RepositorioCategorias(),
         anunciosRepo = RepositorioAnuncios(),
@@ -139,6 +143,9 @@ class EleganRepository internal constructor(
         category: String? = null,
         limit: Int = 12
     ): List<Product> = catalogoRepo.getRecommendations(placement, category, limit)
+
+    suspend fun recordProductView(productId: String, source: String) =
+        catalogoRepo.recordProductView(productId, source)
 
     fun observeAnnouncements(): Flow<List<Announcement>> = anunciosRepo.observeAnnouncements()
 
