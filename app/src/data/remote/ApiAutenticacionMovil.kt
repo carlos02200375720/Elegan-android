@@ -95,6 +95,9 @@ internal interface EleganAuthApi {
     @POST("api/movil/auth/logout")
     suspend fun logout(@Header("Authorization") authorization: String)
 
+    @POST("api/movil/presence/heartbeat")
+    suspend fun presenceHeartbeat(): Map<String, Any?>
+
     @DELETE("api/movil/account")
     suspend fun deleteAccount(
         @Header("Authorization") authorization: String
