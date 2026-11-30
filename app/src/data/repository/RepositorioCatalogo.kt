@@ -278,9 +278,11 @@ internal class RepositorioCatalogo(
             } else {
                 recommendationModelVersions["detail"] = modelVersion
             }
-            extractJsonItems(response).forEach { item ->
+            val items = extractJsonItems(response)
+            items.forEach { item ->
                 if (modelVersion != null) recommendationModelVersions["detail:${item.id}"] = modelVersion
             }
+            items
         }
     }
 
