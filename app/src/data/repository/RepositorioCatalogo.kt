@@ -52,8 +52,8 @@ internal class RepositorioCatalogo(
     private val recommendationModelVersions = ConcurrentHashMap<String, String>()
 
     fun getRecommendationModelVersion(placement: String, productId: String? = null): String? =
-        productId?.let { recommendationModelVersions["$placement:$it"] }
-            ?: recommendationModelVersions[placement]
+        if (productId == null) recommendationModelVersions[placement]
+        else recommendationModelVersions["$placement:$productId"]
 
     fun observeProducts(): Flow<List<Product>> {
         val dbProvider = databaseProvider
