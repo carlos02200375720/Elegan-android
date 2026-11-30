@@ -199,7 +199,7 @@ class PruebasEscalabilidadTest {
         val mensajesRepo = RepositorioMensajesSoporte(context)
         val repo = EleganRepository(
             appContext = context,
-            catalogoRepo = RepositorioCatalogo(),
+            catalogoRepo = RepositorioCatalogo(apiProvider = { fakeApi }),
             categoriasRepo = RepositorioCategorias(),
             anunciosRepo = RepositorioAnuncios(),
             mediaRepo = RepositorioMedia(context),
