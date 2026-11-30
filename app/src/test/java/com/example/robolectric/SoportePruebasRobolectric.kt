@@ -98,6 +98,11 @@ internal open class BaseFakeEleganAuthApi : EleganAuthApi {
         authorization: String?,
         request: Map<String, Any?>
     ): Map<String, Any?> = emptyMap()
+    override suspend fun recordLearningEvents(
+        authorization: String?,
+        request: Map<String, Any?>
+    ): Map<String, Any?> = mapOf("accepted" to 1, "duplicates" to 0)
+
     override suspend fun recommendedProducts(
         productId: String,
         authorization: String?,
