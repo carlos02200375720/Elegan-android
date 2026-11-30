@@ -304,6 +304,40 @@ internal class RepositorioCatalogo(
         )
     }
 
+    private val learningSessionId: String = UUID.randomUUID().toString()
+
+    /**
+     * Registra señales analíticas que no estén cubiertas por operaciones existentes.
+     * No usar para product_view, like, save ni share: ya tienen endpoints propios.
+     */
+    suspend fun recordLearningEvent(
+        eventType: String,
+        productId: String? = null,
+        categoryId: String? = null,
+        placement: String? = null,
+        source: String? = null,
+        position: Int? = null,
+        queryLength: Int? = null
+    ) = withContext(Dispatchers.IO) {
+        val visitorId = visitorIdProvider()?.takeIf { it.isNotBlank() }
+        val token = tokenProvider()?.takeIf { it.isNotBlank() && !it.startsWith("local_session_") }
+        val event = mutableMapOf<String, Any?>(
+            "eventId" to UUID.randomUUID().toString(),
+            "eventType" to eventType,
+            "sessionId" to learningSessionId
+        )
+        productId?.takeIf { it.isNotBlank() }?.let { event["productId"] = it }
+        categoryId?.takeIf { it.isNotBlank() }?.let { event["categoryId"] = it }
+        placement?.let { event["placement"] = it }
+        source?.let { event["source"] = it }
+        position?.let { event["position"] = it }
+        queryLength?.let { event["queryLength"] = it }
+        apiProvider().recordLearningEvents(
+            authorization = token?.let { "Bearer $it" },
+            request = mapOf("visitorId" to visitorId, "events" to listOf(event))
+        )
+    }
+
     suspend fun getProductByIdResult(productId: String): ResultWrapper<Product> {
         if (productId.isBlank()) {
             return ResultWrapper.Error(
