@@ -40,7 +40,8 @@ class EleganRepository internal constructor(
     constructor(context: Context) : this(
         appContext = context.applicationContext,
         catalogoRepo = RepositorioCatalogo(
-            databaseProvider = { EleganDatabase.getInstance(context.applicationContext) }
+            databaseProvider = { EleganDatabase.getInstance(context.applicationContext) },
+            tokenProvider = { MobileSession.token(context.applicationContext) }
         ),
         categoriasRepo = RepositorioCategorias(),
         anunciosRepo = RepositorioAnuncios(),
@@ -132,6 +133,12 @@ class EleganRepository internal constructor(
 
     suspend fun getRecommendedProducts(productId: String, limit: Int = 12): List<Product> =
         catalogoRepo.getRecommendedProducts(productId, limit)
+
+    suspend fun getRecommendations(
+        placement: String,
+        category: String? = null,
+        limit: Int = 12
+    ): List<Product> = catalogoRepo.getRecommendations(placement, category, limit)
 
     fun observeAnnouncements(): Flow<List<Announcement>> = anunciosRepo.observeAnnouncements()
 
