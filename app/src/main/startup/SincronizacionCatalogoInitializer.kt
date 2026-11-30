@@ -6,7 +6,8 @@ import com.example.data.work.ProgramadorSincronizacionProductos
 
 data class EstadoSincronizacionCatalogo(
     val periodicaProgramada: Boolean,
-    val inmediataEncolada: Boolean
+    val inmediataEncolada: Boolean,
+    val eventosPendientesEncolados: Boolean
 )
 
 /**
@@ -25,9 +26,11 @@ class SincronizacionCatalogoInitializer : Initializer<EstadoSincronizacionCatalo
             context = appContext,
             forceReplace = false
         )
+        val eventos = ProgramadorColaEventosAprendizaje.solicitarEnvio(appContext)
         return EstadoSincronizacionCatalogo(
             periodicaProgramada = periodica,
-            inmediataEncolada = inmediata
+            inmediataEncolada = inmediata,
+            eventosPendientesEncolados = eventos
         )
     }
 
