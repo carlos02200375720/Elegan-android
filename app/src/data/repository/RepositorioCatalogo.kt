@@ -31,7 +31,8 @@ import kotlinx.coroutines.withContext
 
 internal class RepositorioCatalogo(
     private val apiProvider: () -> EleganAuthApi = { ApiAutenticacionMovil.service },
-    private val databaseProvider: (() -> EleganDatabase)? = null
+    private val databaseProvider: (() -> EleganDatabase)? = null,
+    private val tokenProvider: () -> String? = { null }
 ) {
 
     private val fetchMutex = Mutex()
@@ -255,6 +256,23 @@ internal class RepositorioCatalogo(
 
     suspend fun getRecommendedProducts(productId: String, limit: Int = 12): List<Product> =
         getRecommendedProductsResult(productId, limit).getOrThrow()
+
+    suspend fun getRecommendations(
+        placement: String,
+        category: String? = null,
+        limit: Int = 12
+    ): List<Product> {
+        val token = tokenProvider()?.takeIf {
+            it.isNotBlank() && !it.startsWith("local_session_")
+        }
+        val response = apiProvider().recommendations(
+            authorization = token?.let { "Bearer $it" },
+            placement = placement,
+            limit = limit.coerceIn(1, 30),
+            category = category?.takeIf { it.isNotBlank() }
+        )
+        return extractJsonItems(response)
+    }
 
     suspend fun getProductByIdResult(productId: String): ResultWrapper<Product> {
         if (productId.isBlank()) {
