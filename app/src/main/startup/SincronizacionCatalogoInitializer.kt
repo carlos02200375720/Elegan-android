@@ -3,6 +3,7 @@ package com.example.startup
 import android.content.Context
 import androidx.startup.Initializer
 import com.example.data.work.ProgramadorSincronizacionProductos
+import com.example.data.work.ProgramadorColaEventosAprendizaje
 
 data class EstadoSincronizacionCatalogo(
     val periodicaProgramada: Boolean,
