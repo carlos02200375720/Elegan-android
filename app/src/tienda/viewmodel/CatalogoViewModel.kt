@@ -56,6 +56,13 @@ class CatalogoViewModel(
     val recommendedProducts: StateFlow<List<Product>> = _recommendedProducts.asStateFlow()
     private var requestedRecommendationsFor: String = ""
 
+    private val _homeRecommendedProducts = MutableStateFlow<List<Product>>(emptyList())
+    val homeRecommendedProducts: StateFlow<List<Product>> = _homeRecommendedProducts.asStateFlow()
+    private val _catalogRecommendedProducts = MutableStateFlow<List<Product>>(emptyList())
+    val catalogRecommendedProducts: StateFlow<List<Product>> = _catalogRecommendedProducts.asStateFlow()
+    private var homeRecommendationRequest = 0
+    private var catalogRecommendationRequest = 0
+
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
@@ -243,6 +250,56 @@ class CatalogoViewModel(
 
     fun setSearchQuery(query: String) {
         _searchQuery.value = query
+    }
+
+    fun loadHomeRecommendations() {
+        val request = ++homeRecommendationRequest
+        viewModelScope.launch {
+            try {
+                val items = repository.getRecommendations(placement = "home", limit = 12)
+                if (request == homeRecommendationRequest) {
+                    _homeRecommendedProducts.value = items
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                MonitorErrores.registrarAdvertencia(
+                    "EleganRecommendations",
+                    "No se pudieron cargar las recomendaciones de Inicio desde el backend.",
+                    e
+                )
+                if (request == homeRecommendationRequest) {
+                    _homeRecommendedProducts.value = emptyList()
+                }
+            }
+        }
+    }
+
+    fun loadCatalogRecommendations(category: String?) {
+        val request = ++catalogRecommendationRequest
+        viewModelScope.launch {
+            try {
+                val items = repository.getRecommendations(
+                    placement = "catalog",
+                    category = category,
+                    limit = 12
+                )
+                if (request == catalogRecommendationRequest) {
+                    _catalogRecommendedProducts.value = items
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                MonitorErrores.registrarAdvertencia(
+                    "EleganRecommendations",
+                    "No se pudieron cargar las recomendaciones del Catálogo desde el backend.",
+                    e
+                )
+                if (request == catalogRecommendationRequest) {
+                    _catalogRecommendedProducts.value = emptyList()
+                }
+            }
+        }
     }
 
     fun loadRecommendedProducts(productId: String) {
