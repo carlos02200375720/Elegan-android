@@ -156,6 +156,9 @@ class EleganRepository internal constructor(
         eventType, productId, categoryId, placement, source, position, queryLength
     )
 
+    suspend fun recordLearningEvents(events: List<Map<String, Any?>>) =
+        catalogoRepo.recordLearningEvents(events)
+
     suspend fun recordProductView(productId: String, source: String) =
         catalogoRepo.recordProductView(productId, source)
 
