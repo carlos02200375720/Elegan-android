@@ -10,7 +10,10 @@ import com.example.data.error.ApiParsingException
 import com.example.data.error.ErrorApi
 import com.example.data.error.ResultWrapper
 import com.example.data.error.safeApiCall
+import android.content.Context
 import com.example.data.local.EleganDatabase
+import com.example.data.local.PendingLearningEventEntity
+import com.example.data.work.ProgramadorColaEventosAprendizaje
 import com.example.data.local.toDomain
 import com.example.data.local.toEntity
 import com.example.data.model.Product
@@ -34,7 +37,9 @@ internal class RepositorioCatalogo(
     private val apiProvider: () -> EleganAuthApi = { ApiAutenticacionMovil.service },
     private val databaseProvider: (() -> EleganDatabase)? = null,
     private val tokenProvider: () -> String? = { null },
-    private val visitorIdProvider: suspend () -> String? = { null }
+    private val visitorIdProvider: suspend () -> String? = { null },
+    private val userIdProvider: () -> String? = { null },
+    private val appContext: Context? = null
 ) {
 
     private val fetchMutex = Mutex()
@@ -332,32 +337,39 @@ internal class RepositorioCatalogo(
         )
     )
 
-    /** Envía lotes de hasta 50 eventos para evitar una petición HTTP por producto visible. */
+    /** Persiste primero en Room; WorkManager transmite cuando haya conexión. */
     suspend fun recordLearningEvents(events: List<Map<String, Any?>>) = withContext(Dispatchers.IO) {
         if (events.isEmpty()) return@withContext
         require(events.size <= 50) { "El lote de eventos no puede superar 50 elementos." }
         val allowedTypes = setOf(
-            "product_impression",
-            "search",
-            "category_view",
-            "recommendation_impression",
-            "recommendation_click"
+            "product_impression", "search", "category_view",
+            "recommendation_impression", "recommendation_click"
         )
         require(events.all { event -> (event["eventType"] as? String)?.let(allowedTypes::contains) == true }) {
             "Este canal solo admite eventos analíticos que no estén registrados por operaciones existentes."
         }
+        val db = databaseProvider?.invoke()
+            ?: throw IllegalStateException("La cola persistente de eventos requiere Room.")
         val visitorId = visitorIdProvider()?.takeIf { it.isNotBlank() }
-        val token = tokenProvider()?.takeIf { it.isNotBlank() && !it.startsWith("local_session_") }
-        val normalizedEvents = events.map { sourceEvent ->
-            sourceEvent.toMutableMap().apply {
-                put("eventId", UUID.randomUUID().toString())
-                put("sessionId", learningSessionId)
-            }
+            ?: throw IllegalStateException("No hay un identificador de visitante disponible.")
+        val userId = userIdProvider()?.takeIf { it.isNotBlank() }
+        val pending = events.map { event ->
+            PendingLearningEventEntity(
+                eventId = UUID.randomUUID().toString(),
+                eventType = event.getValue("eventType") as String,
+                productId = (event["productId"] as? String)?.takeIf(String::isNotBlank),
+                categoryId = (event["categoryId"] as? String)?.takeIf(String::isNotBlank),
+                placement = event["placement"] as? String,
+                source = event["source"] as? String,
+                position = event["position"] as? Int,
+                queryLength = event["queryLength"] as? Int,
+                sessionId = learningSessionId,
+                visitorId = visitorId,
+                userId = userId
+            )
         }
-        apiProvider().recordLearningEvents(
-            authorization = token?.let { "Bearer $it" },
-            request = mapOf("visitorId" to visitorId, "events" to normalizedEvents)
-        )
+        db.pendingLearningEventDao().insertAll(pending)
+        ProgramadorColaEventosAprendizaje.solicitarEnvio(appContext)
     }
 
     suspend fun getProductByIdResult(productId: String): ResultWrapper<Product> {
