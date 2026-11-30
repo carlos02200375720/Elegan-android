@@ -93,14 +93,21 @@ internal open class BaseFakeEleganAuthApi : EleganAuthApi {
         inStock: Boolean?
     ): Map<String, Any?> = products()
     override suspend fun productById(productId: String): Map<String, Any?> = emptyMap()
+    override suspend fun recordProductView(
+        productId: String,
+        authorization: String?,
+        request: Map<String, Any?>
+    ): Map<String, Any?> = emptyMap()
     override suspend fun recommendedProducts(
         productId: String,
         authorization: String?,
+        visitorId: String?,
         limit: Int
     ): Map<String, Any?> = emptyMap()
     override suspend fun recommendations(
         authorization: String?,
         placement: String,
+        visitorId: String?,
         limit: Int,
         category: String?
     ): Map<String, Any?> = emptyMap()
