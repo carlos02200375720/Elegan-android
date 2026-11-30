@@ -50,7 +50,6 @@ import com.example.ui.theme.EleganCharcoal
 internal fun ContenidoFeedInicio(
     listState: LazyListState,
     featuredProducts: List<Product>,
-    recommendedProducts: List<Product> = emptyList(),
     pagedProducts: LazyPagingItems<Product>? = null,
     categories: List<CategoryItem> = emptyList(),
     announcements: List<Announcement> = emptyList(),
@@ -72,7 +71,8 @@ internal fun ContenidoFeedInicio(
     onNavigateToProduct: (Product) -> Unit,
     onNavigateToMenu: () -> Unit,
     onNavigateToChats: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    recommendedProducts: List<Product> = emptyList()
 ) {
     val brandLogoPainter = painterResource(id = R.drawable.icono)
 
