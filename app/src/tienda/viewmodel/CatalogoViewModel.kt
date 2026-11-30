@@ -431,7 +431,7 @@ class CatalogoViewModel(
                 if (requestedRecommendationsFor == productId) {
                     _recommendedProducts.value = result
                     runCatching {
-                        repository.recordLearningEvents(items.mapIndexed { index, item ->
+                        repository.recordLearningEvents(result.mapIndexed { index, item ->
                             mapOf(
                                 "eventType" to "recommendation_impression",
                                 "productId" to item.productId(),
