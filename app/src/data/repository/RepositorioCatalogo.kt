@@ -51,8 +51,9 @@ internal class RepositorioCatalogo(
     private val apiErrorFlow = MutableStateFlow<ErrorApi?>(null)
     private val recommendationModelVersions = ConcurrentHashMap<String, String>()
 
-    fun getRecommendationModelVersion(placement: String): String? =
-        recommendationModelVersions[placement]
+    fun getRecommendationModelVersion(placement: String, productId: String? = null): String? =
+        productId?.let { recommendationModelVersions["$placement:$it"] }
+            ?: recommendationModelVersions[placement]
 
     fun observeProducts(): Flow<List<Product>> {
         val dbProvider = databaseProvider
@@ -271,10 +272,15 @@ internal class RepositorioCatalogo(
                 visitorId = visitorId,
                 limit = limit
             )
-            (response["modelVersion"] as? String)?.takeIf { it.isNotBlank() }?.let {
-                recommendationModelVersions["detail"] = it
-            } ?: recommendationModelVersions.remove("detail")
-            extractJsonItems(response)
+            val modelVersion = (response["modelVersion"] as? String)?.takeIf { it.isNotBlank() }
+            if (modelVersion == null) {
+                recommendationModelVersions.remove("detail")
+            } else {
+                recommendationModelVersions["detail"] = modelVersion
+            }
+            extractJsonItems(response).forEach { item ->
+                if (modelVersion != null) recommendationModelVersions["detail:${item.id}"] = modelVersion
+            }
         }
     }
 
@@ -297,10 +303,19 @@ internal class RepositorioCatalogo(
             limit = limit.coerceIn(1, 30),
             category = category?.takeIf { it.isNotBlank() }
         )
-        (response["modelVersion"] as? String)?.takeIf { it.isNotBlank() }?.let {
-            recommendationModelVersions[placement] = it
-        } ?: recommendationModelVersions.remove(placement)
-        return extractJsonItems(response)
+        val modelVersion = (response["modelVersion"] as? String)?.takeIf { it.isNotBlank() }
+        if (modelVersion == null) {
+            recommendationModelVersions.remove(placement)
+        } else {
+            recommendationModelVersions[placement] = modelVersion
+        }
+        val items = extractJsonItems(response)
+        if (modelVersion != null) {
+            items.forEach { item ->
+                recommendationModelVersions["$placement:${item.id}"] = modelVersion
+            }
+        }
+        return items
     }
 
     suspend fun recordProductView(productId: String, source: String) {
