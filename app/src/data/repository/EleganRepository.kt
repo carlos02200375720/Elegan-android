@@ -45,7 +45,9 @@ class EleganRepository internal constructor(
             tokenProvider = { MobileSession.token(context.applicationContext) },
             visitorIdProvider = {
                 AlmacenPreferenciasUsuario.obtenerOGenerarVisitorId(context.applicationContext)
-            }
+            },
+            userIdProvider = { MobileSession.userId(context.applicationContext) },
+            appContext = context.applicationContext
         ),
         categoriasRepo = RepositorioCategorias(),
         anunciosRepo = RepositorioAnuncios(),
