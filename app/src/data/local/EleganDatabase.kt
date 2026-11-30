@@ -25,7 +25,7 @@ internal abstract class EleganDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "elegan_local.db"
-        const val SCHEMA_VERSION = 4
+        const val SCHEMA_VERSION = 5
 
         /**
          * Migración explícita v1 -> v2: crea las tablas locales para el catálogo persistente
@@ -112,11 +112,17 @@ internal abstract class EleganDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE pending_learning_events ADD COLUMN modelVersion TEXT")
+            }
+        }
+
         /**
          * Registro explícito de migraciones para evolucionar el esquema sin destruir datos locales
          * (especialmente la cola pendiente en `pending_visitor_shares`).
          */
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
         @Volatile
         private var instance: EleganDatabase? = null
