@@ -146,8 +146,8 @@ class EleganRepository internal constructor(
         limit: Int = 12
     ): List<Product> = catalogoRepo.getRecommendations(placement, category, limit)
 
-    fun getRecommendationModelVersion(placement: String): String? =
-        catalogoRepo.getRecommendationModelVersion(placement)
+    fun getRecommendationModelVersion(placement: String, productId: String? = null): String? =
+        catalogoRepo.getRecommendationModelVersion(placement, productId)
 
     suspend fun recordLearningEvent(
         eventType: String,
