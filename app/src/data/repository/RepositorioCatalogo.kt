@@ -318,23 +318,45 @@ internal class RepositorioCatalogo(
         source: String? = null,
         position: Int? = null,
         queryLength: Int? = null
-    ) = withContext(Dispatchers.IO) {
+    ) = recordLearningEvents(
+        listOf(
+            buildMap {
+                put("eventType", eventType)
+                productId?.takeIf { it.isNotBlank() }?.let { put("productId", it) }
+                categoryId?.takeIf { it.isNotBlank() }?.let { put("categoryId", it) }
+                placement?.let { put("placement", it) }
+                source?.let { put("source", it) }
+                position?.let { put("position", it) }
+                queryLength?.let { put("queryLength", it) }
+            }
+        )
+    )
+
+    /** Envía lotes de hasta 50 eventos para evitar una petición HTTP por producto visible. */
+    suspend fun recordLearningEvents(events: List<Map<String, Any?>>) = withContext(Dispatchers.IO) {
+        if (events.isEmpty()) return@withContext
+        require(events.size <= 50) { "El lote de eventos no puede superar 50 elementos." }
+        val allowedTypes = setOf(
+            "product_impression",
+            "search",
+            "category_view",
+            "recommendation_impression",
+            "recommendation_click"
+        )
+        require(events.all { it["eventType"] in allowedTypes }) {
+            "Este canal solo admite eventos analíticos que no estén registrados por operaciones existentes."
+        }
         val visitorId = visitorIdProvider()?.takeIf { it.isNotBlank() }
         val token = tokenProvider()?.takeIf { it.isNotBlank() && !it.startsWith("local_session_") }
-        val event = mutableMapOf<String, Any?>(
-            "eventId" to UUID.randomUUID().toString(),
-            "eventType" to eventType,
-            "sessionId" to learningSessionId
-        )
-        productId?.takeIf { it.isNotBlank() }?.let { event["productId"] = it }
-        categoryId?.takeIf { it.isNotBlank() }?.let { event["categoryId"] = it }
-        placement?.let { event["placement"] = it }
-        source?.let { event["source"] = it }
-        position?.let { event["position"] = it }
-        queryLength?.let { event["queryLength"] = it }
+        val normalizedEvents = events.map { sourceEvent ->
+            sourceEvent.toMutableMap().apply {
+                put("eventId", UUID.randomUUID().toString())
+                put("sessionId", learningSessionId)
+            }
+        }
         apiProvider().recordLearningEvents(
             authorization = token?.let { "Bearer $it" },
-            request = mapOf("visitorId" to visitorId, "events" to listOf(event))
+            request = mapOf("visitorId" to visitorId, "events" to normalizedEvents)
         )
     }
 
