@@ -39,6 +39,12 @@ class FabricaWorkersElegan internal constructor(
                 databaseProvider = { databaseProvider(appContext) },
                 clockMs = clockMs
             )
+            EnviadorEventosAprendizajeWorker::class.java.name -> EnviadorEventosAprendizajeWorker(
+                appContext = appContext,
+                workerParams = workerParameters,
+                apiProvider = apiProvider,
+                databaseProvider = { databaseProvider(appContext) }
+            )
             else -> null
         }
     }
