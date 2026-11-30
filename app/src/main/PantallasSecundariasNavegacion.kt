@@ -186,7 +186,6 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
                     savedProductIds = savedProductIds,
                     onSelectRecommendedProduct = { recommended ->
                         catalogoViewModel.recordRecommendationClick(recommended.productId(), "detail")
-                        catalogoViewModel.recordProductView(recommended.productId(), "detail")
                         catalogoViewModel.selectProduct(recommended)
                         onNavigateTo(RutaApp.Producto(recommended.productId()))
                     },
