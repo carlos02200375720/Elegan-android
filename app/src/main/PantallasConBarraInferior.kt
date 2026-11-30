@@ -321,6 +321,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                 onRefreshProducts = {
                     pagedFeedProducts.refresh()
                     catalogoViewModel.refreshCategories()
+                    catalogoViewModel.loadHomeRecommendations()
                 },
                 onVisibleProductsChanged = interaccionesViewModel::onVisibleProductsChanged,
                 pagedProducts = pagedFeedProducts
@@ -390,6 +391,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                 onRefreshProducts = {
                     pagedCatalogProducts.refresh()
                     catalogoViewModel.refreshCategories()
+                    catalogoViewModel.loadCatalogRecommendations(selectedCategory)
                 },
                 pagedProducts = pagedCatalogProducts,
                 isPagedProductsFresh = isCatalogPagingFreshProvider(),
