@@ -28,11 +28,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 internal class RepositorioCatalogo(
     private val apiProvider: () -> EleganAuthApi = { ApiAutenticacionMovil.service },
     private val databaseProvider: (() -> EleganDatabase)? = null,
-    private val tokenProvider: () -> String? = { null }
+    private val tokenProvider: () -> String? = { null },
+    private val visitorIdProvider: suspend () -> String? = { null }
 ) {
 
     private val fetchMutex = Mutex()
@@ -247,6 +249,7 @@ internal class RepositorioCatalogo(
         val token = tokenProvider()?.takeIf {
             it.isNotBlank() && !it.startsWith("local_session_")
         }
+        val visitorId = visitorIdProvider()?.takeIf { it.isNotBlank() }
         return safeApiCall(
             tag = "EleganCatalog",
             operation = "getRecommendedProducts",
@@ -255,6 +258,7 @@ internal class RepositorioCatalogo(
             val response = apiProvider().recommendedProducts(
                 productId = productId,
                 authorization = token?.let { "Bearer $it" },
+                visitorId = visitorId,
                 limit = limit
             )
             extractJsonItems(response)
@@ -272,13 +276,32 @@ internal class RepositorioCatalogo(
         val token = tokenProvider()?.takeIf {
             it.isNotBlank() && !it.startsWith("local_session_")
         }
+        val visitorId = visitorIdProvider()?.takeIf { it.isNotBlank() }
         val response = apiProvider().recommendations(
             authorization = token?.let { "Bearer $it" },
             placement = placement,
+            visitorId = visitorId,
             limit = limit.coerceIn(1, 30),
             category = category?.takeIf { it.isNotBlank() }
         )
         return extractJsonItems(response)
+    }
+
+    suspend fun recordProductView(productId: String, source: String) {
+        if (productId.isBlank()) return
+        val token = tokenProvider()?.takeIf {
+            it.isNotBlank() && !it.startsWith("local_session_")
+        }
+        val visitorId = visitorIdProvider()?.takeIf { it.isNotBlank() }
+        apiProvider().recordProductView(
+            productId = productId,
+            authorization = token?.let { "Bearer $it" },
+            request = mapOf(
+                "eventId" to UUID.randomUUID().toString(),
+                "visitorId" to visitorId,
+                "source" to source
+            )
+        )
     }
 
     suspend fun getProductByIdResult(productId: String): ResultWrapper<Product> {
