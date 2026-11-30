@@ -153,7 +153,7 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
                 LaunchedEffect(prodId) {
                     catalogoViewModel.recordProductView(prodId, "detail")
                     catalogoViewModel.loadRecommendedProducts(prodId)
-                    interaccionesViewModel.onVisibleProductsChanged(listOf(prodId))
+                    interaccionesViewModel.onVisibleProductsChanged(listOf(prodId), placement = "detail")
                 }
                 ProductoScreen(
                     product = prod,
