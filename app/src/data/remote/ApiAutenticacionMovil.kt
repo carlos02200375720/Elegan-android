@@ -115,10 +115,18 @@ internal interface EleganAuthApi {
     @GET("api/movil/products/{product_id}")
     suspend fun productById(@Path("product_id") productId: String): Map<String, Any?>
 
+    @POST("api/movil/products/{product_id}/view")
+    suspend fun recordProductView(
+        @Path("product_id") productId: String,
+        @Header("Authorization") authorization: String?,
+        @Body request: Map<String, @JvmSuppressWildcards Any?>
+    ): Map<String, Any?>
+
     @GET("api/movil/products/{product_id}/recommended")
     suspend fun recommendedProducts(
         @Path("product_id") productId: String,
         @Header("Authorization") authorization: String?,
+        @Query("visitorId") visitorId: String? = null,
         @Query("limit") limit: Int = 12
     ): Map<String, Any?>
 
@@ -126,6 +134,7 @@ internal interface EleganAuthApi {
     suspend fun recommendations(
         @Header("Authorization") authorization: String?,
         @Query("placement") placement: String,
+        @Query("visitorId") visitorId: String? = null,
         @Query("limit") limit: Int = 12,
         @Query("category") category: String? = null
     ): Map<String, Any?>
