@@ -1,0 +1,93 @@
+package com.example.data.work
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import com.example.data.local.EleganDatabase
+import com.example.data.remote.ApiAutenticacionMovil
+import com.example.data.remote.EleganAuthApi
+import com.example.data.remote.MobileSession
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import retrofit2.HttpException
+
+/**
+ * Drena la cola Room en lotes. Los eventId no se regeneran al reintentar:
+ * si el servidor recibió el lote pero se perdió la respuesta, su clave idempotente
+ * permite repetir la petición sin crear eventos duplicados.
+ */
+class EnviadorEventosAprendizajeWorker internal constructor(
+    appContext: Context,
+    workerParams: WorkerParameters,
+    private val apiProvider: () -> EleganAuthApi,
+    private val databaseProvider: () -> EleganDatabase
+) : CoroutineWorker(appContext, workerParams) {
+
+    constructor(appContext: Context, workerParams: WorkerParameters) : this(
+        appContext,
+        workerParams,
+        { ApiAutenticacionMovil.service },
+        { EleganDatabase.getInstance(appContext.applicationContext) }
+    )
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val dao = databaseProvider().pendingLearningEventDao()
+        try {
+            var sentBatches = 0
+            while (sentBatches < MAX_BATCHES_PER_RUN) {
+                val first = dao.oldestEvent() ?: return@withContext Result.success()
+                val batch = dao.getBatch(first.visitorId, first.userId, BATCH_SIZE)
+                if (batch.isEmpty()) continue
+
+                val currentUserId = MobileSession.userId(applicationContext)
+                val token = if (first.userId != null && first.userId == currentUserId) {
+                    MobileSession.token(applicationContext)
+                        ?.takeIf { it.isNotBlank() && !it.startsWith("local_session_") }
+                } else null
+
+                val events = batch.map { event ->
+                    buildMap<String, Any?> {
+                        put("eventId", event.eventId)
+                        put("eventType", event.eventType)
+                        event.productId?.let { put("productId", it) }
+                        event.categoryId?.let { put("categoryId", it) }
+                        event.placement?.let { put("placement", it) }
+                        event.source?.let { put("source", it) }
+                        event.position?.let { put("position", it) }
+                        event.queryLength?.let { put("queryLength", it) }
+                        put("sessionId", event.sessionId)
+                    }
+                }
+
+                apiProvider().recordLearningEvents(
+                    authorization = token?.let { "Bearer $it" },
+                    request = mapOf("visitorId" to first.visitorId, "events" to events)
+                )
+                dao.deleteByIds(batch.map { it.eventId })
+                sentBatches += 1
+            }
+
+            if (dao.countPending() > 0) {
+                ProgramadorColaEventosAprendizaje.solicitarEnvio(applicationContext)
+            }
+            Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (http: HttpException) {
+            if (http.code() in RETRYABLE_HTTP_CODES || http.code() >= 500) {
+                Result.retry()
+            } else {
+                Result.failure()
+            }
+        } catch (_: Throwable) {
+            Result.retry()
+        }
+    }
+
+    companion object {
+        const val BATCH_SIZE = 50
+        private const val MAX_BATCHES_PER_RUN = 10
+        private val RETRYABLE_HTTP_CODES = setOf(408, 425, 429)
+    }
+}
