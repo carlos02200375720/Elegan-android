@@ -32,6 +32,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 internal class RepositorioCatalogo(
     private val apiProvider: () -> EleganAuthApi = { ApiAutenticacionMovil.service },
@@ -48,6 +49,10 @@ internal class RepositorioCatalogo(
     private val productsFlow = MutableStateFlow<List<Product>>(emptyList())
     private val isLoadingFlow = MutableStateFlow(false)
     private val apiErrorFlow = MutableStateFlow<ErrorApi?>(null)
+    private val recommendationModelVersions = ConcurrentHashMap<String, String>()
+
+    fun getRecommendationModelVersion(placement: String): String? =
+        recommendationModelVersions[placement]
 
     fun observeProducts(): Flow<List<Product>> {
         val dbProvider = databaseProvider
@@ -266,6 +271,9 @@ internal class RepositorioCatalogo(
                 visitorId = visitorId,
                 limit = limit
             )
+            (response["modelVersion"] as? String)?.takeIf { it.isNotBlank() }?.let {
+                recommendationModelVersions["detail"] = it
+            } ?: recommendationModelVersions.remove("detail")
             extractJsonItems(response)
         }
     }
@@ -289,6 +297,9 @@ internal class RepositorioCatalogo(
             limit = limit.coerceIn(1, 30),
             category = category?.takeIf { it.isNotBlank() }
         )
+        (response["modelVersion"] as? String)?.takeIf { it.isNotBlank() }?.let {
+            recommendationModelVersions[placement] = it
+        } ?: recommendationModelVersions.remove(placement)
         return extractJsonItems(response)
     }
 
@@ -322,7 +333,8 @@ internal class RepositorioCatalogo(
         placement: String? = null,
         source: String? = null,
         position: Int? = null,
-        queryLength: Int? = null
+        queryLength: Int? = null,
+        modelVersion: String? = null
     ) = recordLearningEvents(
         listOf(
             buildMap {
@@ -333,6 +345,7 @@ internal class RepositorioCatalogo(
                 source?.let { put("source", it) }
                 position?.let { put("position", it) }
                 queryLength?.let { put("queryLength", it) }
+                modelVersion?.let { put("modelVersion", it) }
             }
         )
     )
@@ -365,7 +378,8 @@ internal class RepositorioCatalogo(
                 queryLength = event["queryLength"] as? Int,
                 sessionId = learningSessionId,
                 visitorId = visitorId,
-                userId = userId
+                userId = userId,
+                modelVersion = (event["modelVersion"] as? String)?.takeIf(String::isNotBlank)
             )
         }
         db.pendingLearningEventDao().insertAll(pending)
