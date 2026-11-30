@@ -80,6 +80,7 @@ internal fun filtrarProductosCatalogo(
 @Composable
 fun CatalogoScreen(
     products: List<Product>,
+    recommendedProducts: List<Product> = emptyList(),
     categories: List<CategoryItem> = emptyList(),
     categoryTitleById: Map<String, String> = emptyMap(),
     selectedCategory: String?,
@@ -276,6 +277,21 @@ fun CatalogoScreen(
                             categoryListState = categoryListState,
                             onCategoryChange = onCategoryChange,
                             products = coverSourceProducts
+                        )
+                    }
+                }
+
+                if (recommendedProducts.isNotEmpty() && activeSearchQuery.isBlank()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        CarruselProductosRecomendados(
+                            recommendedProducts = recommendedProducts,
+                            categories = categories,
+                            savedProductIds = savedProductIds,
+                            onProductClick = onProductClick,
+                            onToggleSaveProduct = { productId, _ ->
+                                onToggleSaveProduct(productId)
+                            },
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
