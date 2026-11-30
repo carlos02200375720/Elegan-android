@@ -132,6 +132,11 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
         val publicationStats by interaccionesViewModel.publicationStats.collectAsStateWithLifecycle()
         val likedPublicationIds by interaccionesViewModel.likedPublicationIds.collectAsStateWithLifecycle()
         val publicationComments by interaccionesViewModel.publicationComments.collectAsStateWithLifecycle()
+        val homeRecommendedProducts by catalogoViewModel.homeRecommendedProducts.collectAsStateWithLifecycle()
+
+        LaunchedEffect(isAuthenticated, sessionUser?.effectiveId) {
+            catalogoViewModel.loadHomeRecommendations()
+        }
 
         var hasReportedInicioReady by remember { mutableStateOf(false) }
         var hasSeenRefreshLoading by remember { mutableStateOf(false) }
@@ -227,6 +232,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
         ) {
             InicioScreen(
                 featuredProducts = inStockProducts,
+                recommendedProducts = homeRecommendedProducts,
                 categories = categories,
                 announcements = announcements,
                 userProfile = userProfile,
@@ -330,6 +336,11 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
         val isLoadingProducts by catalogoViewModel.isLoadingProducts.collectAsStateWithLifecycle()
         val productsError by catalogoViewModel.productsError.collectAsStateWithLifecycle()
         val savedProductIds by interaccionesViewModel.savedProductIds.collectAsStateWithLifecycle()
+        val catalogRecommendedProducts by catalogoViewModel.catalogRecommendedProducts.collectAsStateWithLifecycle()
+
+        LaunchedEffect(selectedCategory, isAuthenticated) {
+            catalogoViewModel.loadCatalogRecommendations(selectedCategory)
+        }
 
         val totalCartCount = totalCartCountProvider()
 
@@ -345,6 +356,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
         ) {
             CatalogoScreen(
                 products = inStockProducts,
+                recommendedProducts = catalogRecommendedProducts,
                 categories = categories,
                 categoryTitleById = categoryTitleById,
                 selectedCategory = selectedCategory,
