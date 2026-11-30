@@ -118,6 +118,7 @@ internal interface EleganAuthApi {
     @GET("api/movil/products/{product_id}/recommended")
     suspend fun recommendedProducts(
         @Path("product_id") productId: String,
+        @Header("Authorization") authorization: String?,
         @Query("limit") limit: Int = 12
     ): Map<String, Any?>
 
