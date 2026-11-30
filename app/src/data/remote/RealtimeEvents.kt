@@ -25,12 +25,18 @@ object RealtimeEvents {
     private val client get() = ClienteHttpElegan.realtimeClient
     private val mutableEvents = MutableSharedFlow<RealtimeEvent>(replay = 1, extraBufferCapacity = 64)
     val events = mutableEvents.asSharedFlow()
-    private var connectionJob: Job? = null
+
+    @Volatile private var connectionJob: Job? = null
+    @Volatile private var activeSocket: WebSocket? = null
+    @Volatile private var authenticatedConnection = false
+    @Volatile private var appInForeground = false
 
     @Synchronized
     fun start(token: String?) {
         if ("robolectric".equals(Build.FINGERPRINT, ignoreCase = true)) return
         connectionJob?.cancel()
+        authenticatedConnection = false
+        activeSocket = null
         connectionJob = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             val retryDelayMs = AtomicLong(1000L)
             val base = BuildConfig.ELEGAN_API_BASE_URL.trimEnd('/')
@@ -40,6 +46,7 @@ object RealtimeEvents {
                 val closed = CompletableDeferred<Unit>()
                 val request = Request.Builder().url("$base/api/movil/events/ws").build()
                 var socket: WebSocket? = null
+                var presenceJob: Job? = null
                 try {
                     socket = client.newWebSocket(request, object : WebSocketListener() {
                         override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -51,9 +58,11 @@ object RealtimeEvents {
                                 val json = JSONObject(text)
                                 when (json.optString("type")) {
                                     "connected" -> {
-                                        // Recupera el estado actual: los eventos enviados durante
-                                        // una desconexión no se pueden reproducir desde el socket.
+                                        // El servidor confirma la autenticación del socket.
+                                        activeSocket = webSocket
+                                        authenticatedConnection = true
                                         retryDelayMs.set(1000L)
+                                        enviarEstadoPresencia()
                                         mutableEvents.tryEmit(
                                             RealtimeEvent("supportMessages", "resync")
                                         )
@@ -71,17 +80,36 @@ object RealtimeEvents {
                         }
 
                         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                            if (activeSocket === webSocket) {
+                                activeSocket = null
+                                authenticatedConnection = false
+                            }
                             if (!closed.isCompleted) closed.complete(Unit)
                         }
 
                         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                            if (activeSocket === webSocket) {
+                                activeSocket = null
+                                authenticatedConnection = false
+                            }
                             if (!closed.isCompleted) closed.complete(Unit)
                         }
                     })
+                    presenceJob = launch {
+                        while (isActive) {
+                            delay(INTERVALO_PRESENCIA_MS)
+                            if (appInForeground) enviarEstadoPresencia()
+                        }
+                    }
                     closed.await()
                 } catch (_: Exception) {
                     // La conexión se reintenta sin bloquear el hilo principal.
                 } finally {
+                    presenceJob?.cancel()
+                    if (activeSocket === socket) {
+                        activeSocket = null
+                        authenticatedConnection = false
+                    }
                     socket?.cancel()
                 }
                 if (isActive) {
@@ -92,9 +120,32 @@ object RealtimeEvents {
         }
     }
 
+    fun setAppInForeground(inForeground: Boolean) {
+        if (appInForeground == inForeground) return
+        appInForeground = inForeground
+        enviarEstadoPresencia()
+    }
+
+    private fun enviarEstadoPresencia() {
+        if (!authenticatedConnection) return
+        val state = if (appInForeground) "foreground" else "background"
+        activeSocket?.send(
+            JSONObject()
+                .put("type", "presence")
+                .put("state", state)
+                .toString()
+        )
+    }
+
     @Synchronized
     fun stop() {
+        setAppInForeground(false)
+        activeSocket?.close(1000, "CLIENT_STOPPED")
         connectionJob?.cancel()
         connectionJob = null
+        activeSocket = null
+        authenticatedConnection = false
     }
+
+    private const val INTERVALO_PRESENCIA_MS = 45_000L
 }
