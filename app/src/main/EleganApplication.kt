@@ -11,6 +11,7 @@ import com.example.data.di.ContenedorDependenciasApp
 import com.example.data.di.ContenedorDependenciasElegan
 import com.example.data.di.ProveedorContenedorElegan
 import com.example.data.media.ConfiguracionCacheImagenesCoil
+import com.example.data.remote.CoordinadorPresenciaUsuario
 import com.example.data.work.FabricaWorkersElegan
 import com.example.startup.ClienteHttpInitializer
 
@@ -33,6 +34,7 @@ class EleganApplication : Application(), ImageLoaderFactory, ProveedorContenedor
         // ClienteHttpInitializer se autodescubre vía androidx.startup.InitializationProvider;
         // Sentry, Room y WorkManager se inicializan de forma diferida tras el primer frame en MainActivity.
         AppInitializer.getInstance(this).initializeComponent(ClienteHttpInitializer::class.java)
+        CoordinadorPresenciaUsuario.iniciar(this)
     }
 
     override fun newImageLoader(): ImageLoader {
