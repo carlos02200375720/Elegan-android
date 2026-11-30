@@ -244,12 +244,19 @@ internal class RepositorioCatalogo(
         limit: Int = 12
     ): ResultWrapper<List<Product>> {
         if (productId.isBlank()) return ResultWrapper.Success(emptyList())
+        val token = tokenProvider()?.takeIf {
+            it.isNotBlank() && !it.startsWith("local_session_")
+        }
         return safeApiCall(
             tag = "EleganCatalog",
             operation = "getRecommendedProducts",
             extras = mapOf("productId" to productId)
         ) {
-            val response = apiProvider().recommendedProducts(productId, limit)
+            val response = apiProvider().recommendedProducts(
+                productId = productId,
+                authorization = token?.let { "Bearer $it" },
+                limit = limit
+            )
             extractJsonItems(response)
         }
     }
