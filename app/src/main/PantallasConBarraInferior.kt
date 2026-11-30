@@ -308,6 +308,9 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                     }
                 },
                 onNavigateToProduct = { prod ->
+                    if (homeRecommendedProducts.any { it.productId() == prod.productId() }) {
+                        catalogoViewModel.recordRecommendationClick(prod.productId(), "home")
+                    }
                     catalogoViewModel.recordProductView(prod.productId(), "home")
                     catalogoViewModel.selectProduct(prod)
                     onNavigateTo(RutaApp.Producto(prod.productId()))
@@ -365,6 +368,9 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                 onCategoryChange = { catalogoViewModel.setCategory(it) },
                 onNavigateToMenu = { onNavigateTo(RutaApp.Categoria) },
                 onProductClick = { prod ->
+                    if (catalogRecommendedProducts.any { it.productId() == prod.productId() }) {
+                        catalogoViewModel.recordRecommendationClick(prod.productId(), "catalog")
+                    }
                     catalogoViewModel.recordProductView(prod.productId(), "catalog")
                     catalogoViewModel.selectProduct(prod)
                     onNavigateTo(RutaApp.Producto(prod.productId()))
