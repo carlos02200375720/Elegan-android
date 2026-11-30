@@ -53,7 +53,7 @@ internal fun BarraEntradaComentario(
                 .weight(1f)
                 .height(42.dp)
                 .clip(RoundedCornerShape(21.dp))
-                .background(Color(0xFFF9F7F5))
+                .background(Color.White)
                 .border(1.dp, Color(0xFFD6CDC4), RoundedCornerShape(21.dp))
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically

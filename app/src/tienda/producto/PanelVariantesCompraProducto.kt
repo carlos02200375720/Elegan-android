@@ -13,12 +13,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -27,16 +25,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -62,10 +57,11 @@ import com.example.data.model.productColors
 import com.example.data.model.productName
 import com.example.data.model.productPrice
 import com.example.data.model.productSizes
+import com.example.ui.components.EleganBottomPanel
 import com.example.ui.theme.EleganBurgundy
 import com.example.ui.theme.EleganCharcoal
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PanelVariantesCompraProducto(
     product: Product,
@@ -84,7 +80,6 @@ fun PanelVariantesCompraProducto(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val sizes = remember(product) { product.productSizes() }
     val colors = remember(product) { product.productColors() }
     val thumbnailUrl = remember(product) { getProductGalleryImages(product).firstOrNull().orEmpty() }
@@ -106,21 +101,11 @@ fun PanelVariantesCompraProducto(
         add("Cant.: $quantity")
     }.joinToString(" • ")
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Color.White,
+    EleganBottomPanel(
+        onDismiss = onDismiss,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 6.dp)
-                    .width(40.dp)
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFD5CCC3))
-            )
-        }
+        containerColor = Color.White,
+        scrimTestTag = "product_options_scrim"
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -169,7 +154,7 @@ fun PanelVariantesCompraProducto(
                         .padding(
                             start = headerStartPad,
                             end = headerEndPad,
-                            top = 4.dp,
+                            top = 14.dp,
                             bottom = if (isUltraCompact) 10.dp else 12.dp
                         ),
                     verticalAlignment = Alignment.CenterVertically
@@ -349,9 +334,7 @@ fun PanelVariantesCompraProducto(
                     color = Color.White,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier

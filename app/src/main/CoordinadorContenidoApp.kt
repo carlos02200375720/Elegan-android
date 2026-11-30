@@ -83,6 +83,7 @@ fun AppContent(
         interaccionesViewModel.refreshInteractions()
         carritoYPedidosViewModel.refreshCart()
         carritoYPedidosViewModel.refreshOrders()
+        carritoYPedidosViewModel.preloadBankAccountsIfAuthenticated()
         perfilYSoporteViewModel.refreshUserProfile()
         perfilYSoporteViewModel.refreshMessages()
     }

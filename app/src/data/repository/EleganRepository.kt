@@ -241,6 +241,8 @@ class EleganRepository internal constructor(
 
     suspend fun getCashOnDeliveryConfig(): CashOnDeliveryConfig = pedidosRepo.getCashOnDeliveryConfig()
 
+    fun hasActiveBackendSession(): Boolean = pedidosRepo.hasBackendSession()
+
     suspend fun getBankAccounts(): List<BankAccountInfo> = pedidosRepo.getBankAccounts()
 
     suspend fun createPaymentOrder(

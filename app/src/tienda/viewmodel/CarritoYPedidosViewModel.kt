@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.error.ApiResultException
+import com.example.data.error.ErrorApi
 import com.example.data.model.BankAccountInfo
 import com.example.data.model.CartItem
 import com.example.data.model.CashOnDeliveryConfig
@@ -85,7 +87,7 @@ class CarritoYPedidosViewModel(
     init {
         if (autoLoad) {
             loadCashOnDeliveryConfig()
-            loadBankAccounts {}
+            preloadBankAccountsIfAuthenticated()
             refreshCart()
             refreshOrders()
         }
@@ -237,8 +239,24 @@ class CarritoYPedidosViewModel(
         }
     }
 
-    fun loadBankAccounts(onResult: (Result<List<BankAccountInfo>>) -> Unit) {
+    fun preloadBankAccountsIfAuthenticated() {
+        if (!repository.hasActiveBackendSession()) {
+            _bankAccounts.value = emptyList()
+            return
+        }
+        loadBankAccounts(silentWhenUnauthenticated = true) {}
+    }
+
+    fun loadBankAccounts(
+        silentWhenUnauthenticated: Boolean = false,
+        onResult: (Result<List<BankAccountInfo>>) -> Unit
+    ) {
         viewModelScope.launch {
+            if (silentWhenUnauthenticated && !repository.hasActiveBackendSession()) {
+                _bankAccounts.value = emptyList()
+                onResult(Result.success(emptyList()))
+                return@launch
+            }
             try {
                 val accounts = repository.getBankAccounts()
                 _bankAccounts.value = accounts
@@ -246,7 +264,21 @@ class CarritoYPedidosViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                MonitorErrores.registrarError("EleganCheckout", "Error al cargar cuentas bancarias.", e)
+                val isUnauthorized = e is ApiResultException && e.error is ErrorApi.UnauthorizedError
+                if (isUnauthorized) {
+                    _bankAccounts.value = emptyList()
+                    if (silentWhenUnauthenticated) {
+                        onResult(Result.success(emptyList()))
+                        return@launch
+                    }
+                    MonitorErrores.registrarAdvertencia(
+                        tag = "EleganCheckout",
+                        mensaje = "Sesión requerida para cargar cuentas bancarias.",
+                        error = e
+                    )
+                } else {
+                    MonitorErrores.registrarError("EleganCheckout", "Error al cargar cuentas bancarias.", e)
+                }
                 onResult(Result.failure(e))
             }
         }
@@ -375,6 +407,7 @@ class CarritoYPedidosViewModel(
         selectedCouponCode = ""
         selectedIdsForOrder = emptySet()
         _selectedCartItemIds.value = emptySet()
+        _bankAccounts.value = emptyList()
         _checkoutSummary.value = ResumenCheckout()
         _lastCreatedOrderId.value = null
         _lastOrderPaymentMethod.value = ""

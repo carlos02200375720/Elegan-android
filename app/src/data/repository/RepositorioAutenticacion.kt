@@ -73,15 +73,24 @@ class RepositorioAutenticacion internal constructor(
             throw e
         } catch (e: Exception) {
             val httpCode = (e as? HttpException)?.code()
-            MonitorErrores.registrarError(
-                tag = "PasswordRecovery",
-                mensaje = "Error al solicitar código de recuperación de contraseña",
-                error = e,
-                extras = buildMap {
-                    put("step", "request_reset")
-                    if (httpCode != null) put("httpCode", httpCode.toString())
-                }
-            )
+            val extras = buildMap {
+                put("step", "request_reset")
+                if (httpCode != null) put("httpCode", httpCode.toString())
+            }
+            if (httpCode != null && httpCode in 400..499) {
+                MonitorErrores.registrarAdvertencia(
+                    tag = "PasswordRecovery",
+                    mensaje = "Solicitud de código de recuperación rechazada (HTTP $httpCode).",
+                    extras = extras
+                )
+            } else {
+                MonitorErrores.registrarError(
+                    tag = "PasswordRecovery",
+                    mensaje = "Error al solicitar código de recuperación de contraseña",
+                    error = e,
+                    extras = extras
+                )
+            }
             throw IllegalStateException(mapRecoveryError(httpCode, isResetStep = false), e)
         }
     }
@@ -103,15 +112,24 @@ class RepositorioAutenticacion internal constructor(
             throw e
         } catch (e: Exception) {
             val httpCode = (e as? HttpException)?.code()
-            MonitorErrores.registrarError(
-                tag = "PasswordRecovery",
-                mensaje = "Error al restablecer la contraseña",
-                error = e,
-                extras = buildMap {
-                    put("step", "confirm_reset")
-                    if (httpCode != null) put("httpCode", httpCode.toString())
-                }
-            )
+            val extras = buildMap {
+                put("step", "confirm_reset")
+                if (httpCode != null) put("httpCode", httpCode.toString())
+            }
+            if (httpCode != null && httpCode in 400..499) {
+                MonitorErrores.registrarAdvertencia(
+                    tag = "PasswordRecovery",
+                    mensaje = "Restablecimiento de contraseña rechazado (HTTP $httpCode).",
+                    extras = extras
+                )
+            } else {
+                MonitorErrores.registrarError(
+                    tag = "PasswordRecovery",
+                    mensaje = "Error al restablecer la contraseña",
+                    error = e,
+                    extras = extras
+                )
+            }
             throw IllegalStateException(mapRecoveryError(httpCode, isResetStep = true), e)
         }
     }

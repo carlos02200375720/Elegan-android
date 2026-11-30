@@ -1,23 +1,16 @@
 package com.example.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,17 +18,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.model.Product
 import com.example.data.model.PublicationComment
 import com.example.data.model.productId
 import com.example.data.model.productName
+import com.example.ui.components.EleganBottomPanel
 import com.example.ui.components.EleganNotificationHost
 import com.example.ui.components.EleganNotificationState
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PublicationCommentsBottomSheet(
     product: Product,
@@ -54,8 +47,6 @@ fun PublicationCommentsBottomSheet(
     var isSubmitting by remember { mutableStateOf(false) }
     var blockedUserIds by remember { mutableStateOf(setOf<String>()) }
     var pendingBlock by remember { mutableStateOf<PublicationComment?>(null) }
-    // skipPartiallyExpanded = true garantiza que abra completamente y no a medias
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     fun dispatchComment(trimmed: String, authorName: String) {
         isSubmitting = true
@@ -83,39 +74,24 @@ fun PublicationCommentsBottomSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
+    EleganBottomPanel(
+        onDismiss = onDismiss,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         containerColor = Color.White,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 2.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(34.dp)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFD5CFC7))
-                )
-            }
-        }
+        scrimTestTag = "publication_comments_scrim",
+        applyImePadding = true
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.85f)
-                .navigationBarsPadding()
-                .imePadding()
+                .fillMaxHeight(0.55f)
+                .testTag("publication_comments_bottom_sheet")
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight()
-                    .padding(horizontal = 16.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp)
             ) {
                 CabeceraHojaComentarios(
                     productName = product.productName(),

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -113,7 +114,11 @@ fun PerfilScreen(
             }
 
             LazyColumn(
-                modifier = Modifier.fillMaxSize().background(Color.White).testTag("perfil_screen"),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.White)
+                    .imePadding()
+                    .testTag("perfil_screen"),
                 state = listState,
                 horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(bottom = 28.dp),

@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Save
@@ -20,9 +22,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.EleganBurgundy
 import com.example.ui.theme.EleganCharcoal
@@ -43,6 +49,8 @@ internal fun SeccionEntregaPerfil(
     onStartEdit: () -> Unit,
     onSaveClick: () -> Unit
 ) {
+    val focusManager = LocalFocusManager.current
+
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Default.LocationOn, contentDescription = null, tint = EleganBurgundy)
         Spacer(modifier = Modifier.width(8.dp))
@@ -66,19 +74,59 @@ internal fun SeccionEntregaPerfil(
             onEditClick = onStartEdit
         )
     } else {
-        CampoEntregaPerfil(name, onNameChange, "Nombre completo", "profile_name_input")
+        CampoEntregaPerfil(
+            value = name,
+            onValueChange = onNameChange,
+            label = "Nombre completo",
+            testTag = "profile_name_input",
+            imeAction = ImeAction.Next,
+            onNext = { focusManager.moveFocus(FocusDirection.Down) }
+        )
         Spacer(modifier = Modifier.height(10.dp))
-        CampoEntregaPerfil(email, onEmailChange, "Correo electrónico", "profile_email_input")
+        CampoEntregaPerfil(
+            value = email,
+            onValueChange = onEmailChange,
+            label = "Correo electrónico",
+            testTag = "profile_email_input",
+            keyboardType = KeyboardType.Email,
+            imeAction = ImeAction.Next,
+            onNext = { focusManager.moveFocus(FocusDirection.Down) }
+        )
         Spacer(modifier = Modifier.height(10.dp))
-        CampoEntregaPerfil(phone, onPhoneChange, "Teléfono de Contacto", "profile_phone_input")
+        CampoEntregaPerfil(
+            value = phone,
+            onValueChange = onPhoneChange,
+            label = "Teléfono de Contacto",
+            testTag = "profile_phone_input",
+            keyboardType = KeyboardType.Phone,
+            imeAction = ImeAction.Next,
+            onNext = { focusManager.moveFocus(FocusDirection.Down) }
+        )
         Spacer(modifier = Modifier.height(10.dp))
-        CampoEntregaPerfil(address, onAddressChange, "Dirección Habitual", "profile_address_input")
+        CampoEntregaPerfil(
+            value = address,
+            onValueChange = onAddressChange,
+            label = "Dirección Habitual",
+            testTag = "profile_address_input",
+            imeAction = ImeAction.Next,
+            onNext = { focusManager.moveFocus(FocusDirection.Down) }
+        )
         Spacer(modifier = Modifier.height(10.dp))
-        CampoEntregaPerfil(city, onCityChange, "Ciudad / Provincia", "profile_city_input")
+        CampoEntregaPerfil(
+            value = city,
+            onValueChange = onCityChange,
+            label = "Ciudad / Provincia",
+            testTag = "profile_city_input",
+            imeAction = ImeAction.Done,
+            onDone = { focusManager.clearFocus() }
+        )
         Spacer(modifier = Modifier.height(14.dp))
 
         Button(
-            onClick = onSaveClick,
+            onClick = {
+                focusManager.clearFocus()
+                onSaveClick()
+            },
             colors = ButtonDefaults.buttonColors(
                 containerColor = EleganBurgundy,
                 contentColor = Color.White
@@ -101,7 +149,11 @@ private fun CampoEntregaPerfil(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
-    testTag: String
+    testTag: String,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    imeAction: ImeAction = ImeAction.Next,
+    onNext: () -> Unit = {},
+    onDone: () -> Unit = {}
 ) {
     OutlinedTextField(
         value = value,
@@ -109,6 +161,14 @@ private fun CampoEntregaPerfil(
         label = { Text(label) },
         modifier = Modifier.fillMaxWidth().testTag(testTag),
         singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = keyboardType,
+            imeAction = imeAction
+        ),
+        keyboardActions = KeyboardActions(
+            onNext = { onNext() },
+            onDone = { onDone() }
+        ),
         shape = RoundedCornerShape(8.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = EleganBurgundy,

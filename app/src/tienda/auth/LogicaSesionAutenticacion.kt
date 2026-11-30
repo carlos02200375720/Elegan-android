@@ -57,7 +57,19 @@ internal fun validarYEjecutarAutenticacion(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            MonitorErrores.registrarError("Auth", "Error de autenticación con Elegan Backend", e)
+            val httpStatus = (e as? HttpException)?.code()
+            if (httpStatus != null && httpStatus in 400..499) {
+                MonitorErrores.registrarAdvertencia(
+                    tag = "Auth",
+                    mensaje = "Autenticación rechazada por el servidor (HTTP $httpStatus).",
+                    extras = mapOf(
+                        "http_status" to httpStatus.toString(),
+                        "flow" to if (isRegister) "register" else "login"
+                    )
+                )
+            } else {
+                MonitorErrores.registrarError("Auth", "Error de autenticación con Elegan Backend", e)
+            }
             onError(mapAuthError(e))
         } finally {
             onLoadingChange(false)

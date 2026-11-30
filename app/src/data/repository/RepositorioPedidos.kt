@@ -48,6 +48,8 @@ internal class RepositorioPedidos(
         }
     }
 
+    internal fun hasBackendSession(): Boolean = activeBackendToken() != null
+
     fun observeOrders(): Flow<List<Order>> = ordersFlow.asStateFlow()
 
     fun observeOrdersApiError(): Flow<ErrorApi?> = ordersApiErrorFlow.asStateFlow()
