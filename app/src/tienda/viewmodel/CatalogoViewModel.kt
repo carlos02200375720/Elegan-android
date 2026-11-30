@@ -299,16 +299,23 @@ class CatalogoViewModel(
                 val items = repository.getRecommendations(placement = "home", limit = 12)
                 if (request == homeRecommendationRequest) {
                     _homeRecommendedProducts.value = items
-                    items.forEachIndexed { index, item ->
-                        runCatching {
-                            repository.recordLearningEvent(
-                                eventType = "recommendation_impression",
-                                productId = item.productId(),
-                                placement = "home",
-                                source = "recommendation",
-                                position = index
+                    runCatching {
+                        repository.recordLearningEvents(items.mapIndexed { index, item ->
+                            mapOf(
+                                "eventType" to "recommendation_impression",
+                                "productId" to item.productId(),
+                                "placement" to "home",
+                                "source" to "recommendation",
+                                "position" to index
                             )
-                        }
+                        })
+                    }.onFailure { error ->
+                        if (error is CancellationException) throw error
+                        MonitorErrores.registrarAdvertencia(
+                            "EleganLearningEvents",
+                            "No se pudieron registrar las impresiones de recomendaciones.",
+                            error
+                        )
                     }
                 }
             } catch (e: CancellationException) {
@@ -376,16 +383,23 @@ class CatalogoViewModel(
                 )
                 if (request == catalogRecommendationRequest) {
                     _catalogRecommendedProducts.value = items
-                    items.forEachIndexed { index, item ->
-                        runCatching {
-                            repository.recordLearningEvent(
-                                eventType = "recommendation_impression",
-                                productId = item.productId(),
-                                placement = "catalog",
-                                source = "recommendation",
-                                position = index
+                    runCatching {
+                        repository.recordLearningEvents(items.mapIndexed { index, item ->
+                            mapOf(
+                                "eventType" to "recommendation_impression",
+                                "productId" to item.productId(),
+                                "placement" to "catalog",
+                                "source" to "recommendation",
+                                "position" to index
                             )
-                        }
+                        })
+                    }.onFailure { error ->
+                        if (error is CancellationException) throw error
+                        MonitorErrores.registrarAdvertencia(
+                            "EleganLearningEvents",
+                            "No se pudieron registrar las impresiones de recomendaciones.",
+                            error
+                        )
                     }
                 }
             } catch (e: CancellationException) {
@@ -416,16 +430,23 @@ class CatalogoViewModel(
                     .filter { it.productId() != productId }
                 if (requestedRecommendationsFor == productId) {
                     _recommendedProducts.value = result
-                    result.forEachIndexed { index, item ->
-                        runCatching {
-                            repository.recordLearningEvent(
-                                eventType = "recommendation_impression",
-                                productId = item.productId(),
-                                placement = "detail",
-                                source = "recommendation",
-                                position = index
+                    runCatching {
+                        repository.recordLearningEvents(items.mapIndexed { index, item ->
+                            mapOf(
+                                "eventType" to "recommendation_impression",
+                                "productId" to item.productId(),
+                                "placement" to "detail",
+                                "source" to "recommendation",
+                                "position" to index
                             )
-                        }
+                        })
+                    }.onFailure { error ->
+                        if (error is CancellationException) throw error
+                        MonitorErrores.registrarAdvertencia(
+                            "EleganLearningEvents",
+                            "No se pudieron registrar las impresiones de recomendaciones.",
+                            error
+                        )
                     }
                 }
             } catch (e: CancellationException) {
