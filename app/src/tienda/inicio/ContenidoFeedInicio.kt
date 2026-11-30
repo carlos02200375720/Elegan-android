@@ -50,6 +50,7 @@ import com.example.ui.theme.EleganCharcoal
 internal fun ContenidoFeedInicio(
     listState: LazyListState,
     featuredProducts: List<Product>,
+    recommendedProducts: List<Product> = emptyList(),
     pagedProducts: LazyPagingItems<Product>? = null,
     categories: List<CategoryItem> = emptyList(),
     announcements: List<Announcement> = emptyList(),
@@ -128,6 +129,26 @@ internal fun ContenidoFeedInicio(
                         announcements = announcements,
                         onAnnouncementClick = onAnnouncementClick,
                         modifier = categoriesModifier
+                    )
+                }
+            }
+
+            if (recommendedProducts.isNotEmpty()) {
+                item(key = "home_recommendations", contentType = "recommendations") {
+                    CarruselProductosRecomendados(
+                        recommendedProducts = recommendedProducts,
+                        categories = categories,
+                        savedProductIds = savedProductIds + localSavedProductIds,
+                        onProductClick = onNavigateToProduct,
+                        onToggleSaveProduct = { productId, willSave ->
+                            val saveHandler = onToggleSaveProduct
+                            if (saveHandler != null) {
+                                saveHandler(productId) { _ -> }
+                            } else {
+                                onToggleLocalSave(productId, willSave)
+                            }
+                        },
+                        modifier = feedItemModifier
                     )
                 }
             }
