@@ -80,7 +80,6 @@ internal fun filtrarProductosCatalogo(
 @Composable
 fun CatalogoScreen(
     products: List<Product>,
-    recommendedProducts: List<Product> = emptyList(),
     categories: List<CategoryItem> = emptyList(),
     categoryTitleById: Map<String, String> = emptyMap(),
     selectedCategory: String?,
@@ -100,7 +99,8 @@ fun CatalogoScreen(
     pagedProducts: LazyPagingItems<Product>? = null,
     isPagedProductsFresh: Boolean = true,
     searchQuery: String? = null,
-    onSearchQueryChange: ((String) -> Unit)? = null
+    onSearchQueryChange: ((String) -> Unit)? = null,
+    recommendedProducts: List<Product> = emptyList()
 ) {
     var localSearchQuery by remember { mutableStateOf("") }
     val activeSearchQuery = searchQuery ?: localSearchQuery
