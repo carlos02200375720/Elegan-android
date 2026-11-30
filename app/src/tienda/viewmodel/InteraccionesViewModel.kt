@@ -135,28 +135,31 @@ class InteraccionesViewModel(
             .take(maxVisibleCountsWindow.coerceAtLeast(1))
             .toList()
         visibleProductIds.value = normalized
-        normalized.forEachIndexed { index, productId ->
-            val impressionKey = "$placement:$productId"
-            if (learningImpressionsSent.add(impressionKey)) {
-                viewModelScope.launch {
-                    try {
-                        repository.recordLearningEvent(
-                            eventType = "product_impression",
-                            productId = productId,
-                            placement = placement,
-                            position = index
-                        )
-                    } catch (e: CancellationException) {
-                        learningImpressionsSent.remove(impressionKey)
-                        throw e
-                    } catch (e: Exception) {
-                        learningImpressionsSent.remove(impressionKey)
-                        MonitorErrores.registrarAdvertencia(
-                            "EleganLearningEvents",
-                            "No se pudo registrar la impresión del producto.",
-                            e
-                        )
-                    }
+        val newImpressions = normalized.mapIndexedNotNull { index, productId ->
+            val key = "$placement:$productId"
+            if (learningImpressionsSent.add(key)) {
+                key to mapOf(
+                    "eventType" to "product_impression",
+                    "productId" to productId,
+                    "placement" to placement,
+                    "position" to index
+                )
+            } else null
+        }
+        if (newImpressions.isNotEmpty()) {
+            viewModelScope.launch {
+                try {
+                    repository.recordLearningEvents(newImpressions.map { it.second })
+                } catch (e: CancellationException) {
+                    newImpressions.forEach { learningImpressionsSent.remove(it.first) }
+                    throw e
+                } catch (e: Exception) {
+                    newImpressions.forEach { learningImpressionsSent.remove(it.first) }
+                    MonitorErrores.registrarAdvertencia(
+                        "EleganLearningEvents",
+                        "No se pudieron registrar las impresiones de los productos visibles.",
+                        e
+                    )
                 }
             }
         }
