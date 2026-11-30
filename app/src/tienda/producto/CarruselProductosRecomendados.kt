@@ -33,6 +33,7 @@ fun CarruselProductosRecomendados(
     categories: List<CategoryItem>,
     savedProductIds: Set<String>,
     onProductClick: (Product) -> Unit,
+    onRecommendationClick: ((Product) -> Unit)? = null,
     onToggleSaveProduct: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -74,7 +75,7 @@ fun CarruselProductosRecomendados(
                 ProductGridCard(
                     product = item,
                     isSaved = isSaved,
-                    onClick = { onProductClick(item) },
+                    onClick = { onRecommendationClick?.invoke(item) ?: onProductClick(item) },
                     onToggleSave = { onToggleSaveProduct(prodId, !isSaved) },
                     categoryLabel = item.productCategoryDisplayName(categories),
                     modifier = Modifier.width(168.dp),
