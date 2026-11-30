@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "pending_learning_events",
-    indices = [Index(value = ["visitorId", "createdAt"])]
+    indices = [Index(value = ["visitorId", "createdAt"]), Index(value = ["userId", "createdAt"])]
 )
 internal data class PendingLearningEventEntity(
     @PrimaryKey val eventId: String,
@@ -19,5 +19,6 @@ internal data class PendingLearningEventEntity(
     val queryLength: Int?,
     val sessionId: String,
     val visitorId: String,
+    val userId: String?,
     val createdAt: Long = System.currentTimeMillis()
 )
