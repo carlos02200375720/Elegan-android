@@ -297,7 +297,6 @@ class CatalogoViewModel(
         viewModelScope.launch {
             try {
                 val items = repository.getRecommendations(placement = "home", limit = 12)
-                val modelVersion = repository.getRecommendationModelVersion("home")
                 if (request == homeRecommendationRequest) {
                     _homeRecommendedProducts.value = items
                     runCatching {
@@ -308,7 +307,7 @@ class CatalogoViewModel(
                                 "placement" to "home",
                                 "source" to "recommendation",
                                 "position" to index,
-                                "modelVersion" to modelVersion
+                                "modelVersion" to repository.getRecommendationModelVersion("home", item.productId())
                             )
                         })
                     }.onFailure { error ->
@@ -384,7 +383,6 @@ class CatalogoViewModel(
                     category = category,
                     limit = 12
                 )
-                val modelVersion = repository.getRecommendationModelVersion("catalog")
                 if (request == catalogRecommendationRequest) {
                     _catalogRecommendedProducts.value = items
                     runCatching {
@@ -395,7 +393,7 @@ class CatalogoViewModel(
                                 "placement" to "catalog",
                                 "source" to "recommendation",
                                 "position" to index,
-                                "modelVersion" to modelVersion
+                                "modelVersion" to repository.getRecommendationModelVersion("catalog", item.productId())
                             )
                         })
                     }.onFailure { error ->
@@ -433,7 +431,6 @@ class CatalogoViewModel(
             try {
                 val result = repository.getRecommendedProducts(productId)
                     .filter { it.productId() != productId }
-                val modelVersion = repository.getRecommendationModelVersion("detail")
                 if (requestedRecommendationsFor == productId) {
                     _recommendedProducts.value = result
                     runCatching {
@@ -444,7 +441,7 @@ class CatalogoViewModel(
                                 "placement" to "detail",
                                 "source" to "recommendation",
                                 "position" to index,
-                                "modelVersion" to modelVersion
+                                "modelVersion" to repository.getRecommendationModelVersion("detail", item.productId())
                             )
                         })
                     }.onFailure { error ->
