@@ -9,6 +9,7 @@ import com.example.data.model.productId
 import com.example.data.observability.MonitorErrores
 import com.example.data.repository.EleganRepository
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +93,7 @@ class InteraccionesViewModel(
         .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyMap())
 
     private val visibleProductIds = MutableStateFlow<List<String>>(emptyList())
+    private val learningImpressionsSent = ConcurrentHashMap.newKeySet<String>()
     private val countsFetchedAtMs = ConcurrentHashMap<String, Long>()
     private val _commentsProductId = MutableStateFlow<String?>(null)
 
@@ -125,7 +127,7 @@ class InteraccionesViewModel(
      * Registra la ventana actual de publicaciones visibles en el feed y consulta conteos remotos
      * únicamente para los IDs vencidos según [countsTtlMs], evitando descargas masivas del catálogo.
      */
-    fun onVisibleProductsChanged(productIds: List<String>) {
+    fun onVisibleProductsChanged(productIds: List<String>, placement: String = "home") {
         val normalized = productIds
             .asSequence()
             .map { it.trim() }
@@ -134,6 +136,31 @@ class InteraccionesViewModel(
             .take(maxVisibleCountsWindow.coerceAtLeast(1))
             .toList()
         visibleProductIds.value = normalized
+        normalized.forEachIndexed { index, productId ->
+            val impressionKey = "$placement:$productId"
+            if (learningImpressionsSent.add(impressionKey)) {
+                viewModelScope.launch {
+                    try {
+                        repository.recordLearningEvent(
+                            eventType = "product_impression",
+                            productId = productId,
+                            placement = placement,
+                            position = index
+                        )
+                    } catch (e: CancellationException) {
+                        learningImpressionsSent.remove(impressionKey)
+                        throw e
+                    } catch (e: Exception) {
+                        learningImpressionsSent.remove(impressionKey)
+                        MonitorErrores.registrarAdvertencia(
+                            "EleganLearningEvents",
+                            "No se pudo registrar la impresión del producto.",
+                            e
+                        )
+                    }
+                }
+            }
+        }
         if (normalized.isEmpty()) return
 
         val now = nowProvider()
