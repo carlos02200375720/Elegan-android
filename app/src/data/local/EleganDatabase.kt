@@ -10,6 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [
         PendingVisitorShareEntity::class,
+        PendingLearningEventEntity::class,
         ProductEntity::class,
         ProductRemoteKeyEntity::class
     ],
@@ -18,12 +19,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 )
 internal abstract class EleganDatabase : RoomDatabase() {
     abstract fun pendingVisitorShareDao(): PendingVisitorShareDao
+    abstract fun pendingLearningEventDao(): PendingLearningEventDao
     abstract fun productDao(): ProductDao
     abstract fun productRemoteKeyDao(): ProductRemoteKeyDao
 
     companion object {
         const val DATABASE_NAME = "elegan_local.db"
-        const val SCHEMA_VERSION = 2
+        const val SCHEMA_VERSION = 3
 
         /**
          * Migración explícita v1 -> v2: crea las tablas locales para el catálogo persistente
@@ -81,11 +83,33 @@ internal abstract class EleganDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS pending_learning_events (
+                        eventId TEXT NOT NULL,
+                        eventType TEXT NOT NULL,
+                        productId TEXT,
+                        categoryId TEXT,
+                        placement TEXT,
+                        source TEXT,
+                        position INTEGER,
+                        queryLength INTEGER,
+                        sessionId TEXT NOT NULL,
+                        visitorId TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        PRIMARY KEY(eventId)
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_pending_learning_events_visitorId_createdAt ON pending_learning_events (visitorId, createdAt)")
+            }
+        }
+
         /**
          * Registro explícito de migraciones para evolucionar el esquema sin destruir datos locales
          * (especialmente la cola pendiente en `pending_visitor_shares`).
          */
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 
         @Volatile
         private var instance: EleganDatabase? = null
