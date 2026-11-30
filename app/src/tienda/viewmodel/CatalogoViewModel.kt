@@ -177,6 +177,26 @@ class CatalogoViewModel(
     val initialAnnouncementsResolved: StateFlow<Boolean> = _initialAnnouncementsResolved.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            debouncedSearchQuery.collect { query ->
+                if (query.isNotBlank()) {
+                    runCatching {
+                        repository.recordLearningEvent(
+                            eventType = "search",
+                            placement = "search",
+                            queryLength = query.length.coerceAtMost(200)
+                        )
+                    }.onFailure { error ->
+                        if (error is CancellationException) throw error
+                        MonitorErrores.registrarAdvertencia(
+                            "EleganLearningEvents",
+                            "No se pudo registrar la búsqueda de forma analítica.",
+                            error
+                        )
+                    }
+                }
+            }
+        }
         if (autoLoad) {
             refreshAnnouncements()
             loadCategoriesOnce()
@@ -245,7 +265,27 @@ class CatalogoViewModel(
     }
 
     fun setCategory(category: String?) {
-        _selectedCategory.value = category?.takeIf { it.isNotBlank() }
+        val cleanCategory = category?.takeIf { it.isNotBlank() }
+        if (_selectedCategory.value == cleanCategory) return
+        _selectedCategory.value = cleanCategory
+        if (cleanCategory != null) {
+            viewModelScope.launch {
+                runCatching {
+                    repository.recordLearningEvent(
+                        eventType = "category_view",
+                        categoryId = cleanCategory,
+                        placement = "catalog"
+                    )
+                }.onFailure { error ->
+                    if (error is CancellationException) throw error
+                    MonitorErrores.registrarAdvertencia(
+                        "EleganLearningEvents",
+                        "No se pudo registrar la consulta de categoría.",
+                        error
+                    )
+                }
+            }
+        }
     }
 
     fun setSearchQuery(query: String) {
@@ -259,6 +299,17 @@ class CatalogoViewModel(
                 val items = repository.getRecommendations(placement = "home", limit = 12)
                 if (request == homeRecommendationRequest) {
                     _homeRecommendedProducts.value = items
+                    items.forEachIndexed { index, item ->
+                        runCatching {
+                            repository.recordLearningEvent(
+                                eventType = "recommendation_impression",
+                                productId = item.productId(),
+                                placement = "home",
+                                source = "recommendation",
+                                position = index
+                            )
+                        }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -271,6 +322,28 @@ class CatalogoViewModel(
                 if (request == homeRecommendationRequest) {
                     _homeRecommendedProducts.value = emptyList()
                 }
+            }
+        }
+    }
+
+    fun recordRecommendationClick(productId: String, placement: String) {
+        if (productId.isBlank()) return
+        viewModelScope.launch {
+            try {
+                repository.recordLearningEvent(
+                    eventType = "recommendation_click",
+                    productId = productId,
+                    placement = placement,
+                    source = "recommendation"
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                MonitorErrores.registrarAdvertencia(
+                    "EleganLearningEvents",
+                    "No se pudo registrar el clic de una recomendación.",
+                    e
+                )
             }
         }
     }
@@ -303,6 +376,17 @@ class CatalogoViewModel(
                 )
                 if (request == catalogRecommendationRequest) {
                     _catalogRecommendedProducts.value = items
+                    items.forEachIndexed { index, item ->
+                        runCatching {
+                            repository.recordLearningEvent(
+                                eventType = "recommendation_impression",
+                                productId = item.productId(),
+                                placement = "catalog",
+                                source = "recommendation",
+                                position = index
+                            )
+                        }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -332,6 +416,17 @@ class CatalogoViewModel(
                     .filter { it.productId() != productId }
                 if (requestedRecommendationsFor == productId) {
                     _recommendedProducts.value = result
+                    result.forEachIndexed { index, item ->
+                        runCatching {
+                            repository.recordLearningEvent(
+                                eventType = "recommendation_impression",
+                                productId = item.productId(),
+                                placement = "detail",
+                                source = "recommendation",
+                                position = index
+                            )
+                        }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
