@@ -128,6 +128,11 @@ internal interface EleganAuthApi {
         @Body request: Map<String, @JvmSuppressWildcards Any?>
     ): Map<String, Any?>
 
+    @POST("api/movil/learning-events/diagnostics")
+    suspend fun recordLearningQueueDiagnostic(
+        @Body request: Map<String, @JvmSuppressWildcards Any?>
+    ): Map<String, Any?>
+
     @GET("api/movil/products/{product_id}/recommended")
     suspend fun recommendedProducts(
         @Path("product_id") productId: String,
