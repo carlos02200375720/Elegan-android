@@ -11,6 +11,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         PendingVisitorShareEntity::class,
         PendingLearningEventEntity::class,
+        FailedLearningEventEntity::class,
         ProductEntity::class,
         ProductRemoteKeyEntity::class
     ],
@@ -25,7 +26,7 @@ internal abstract class EleganDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "elegan_local.db"
-        const val SCHEMA_VERSION = 6
+        const val SCHEMA_VERSION = 7
 
         /**
          * Migración explícita v1 -> v2: crea las tablas locales para el catálogo persistente
@@ -125,12 +126,42 @@ internal abstract class EleganDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS failed_learning_events (
+                        eventId TEXT NOT NULL,
+                        eventType TEXT NOT NULL,
+                        productId TEXT,
+                        categoryId TEXT,
+                        placement TEXT,
+                        source TEXT,
+                        position INTEGER,
+                        queryLength INTEGER,
+                        sessionId TEXT NOT NULL,
+                        visitorId TEXT NOT NULL,
+                        userId TEXT,
+                        modelVersion TEXT,
+                        recommendationRequestId TEXT,
+                        impressionId TEXT,
+                        createdAt INTEGER NOT NULL,
+                        failureType TEXT NOT NULL,
+                        httpStatus INTEGER,
+                        failedAt INTEGER NOT NULL,
+                        PRIMARY KEY(eventId)
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_failed_learning_events_failedAt ON failed_learning_events (failedAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_failed_learning_events_eventType_failedAt ON failed_learning_events (eventType, failedAt)")
+            }
+        }
+
         /**
          * Registro explícito de migraciones para evolucionar el esquema sin destruir datos locales
          * (especialmente la cola pendiente en `pending_visitor_shares`).
          */
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
-            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7
         )
 
         @Volatile
