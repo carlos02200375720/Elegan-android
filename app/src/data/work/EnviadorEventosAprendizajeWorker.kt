@@ -73,9 +73,21 @@ class EnviadorEventosAprendizajeWorker internal constructor(
                     }
                 }
 
+                val pendingCount = dao.countPending()
+                val oldestAgeSeconds = ((System.currentTimeMillis() - first.createdAt) / 1000L)
+                    .coerceAtLeast(0L)
                 apiProvider().recordLearningEvents(
                     authorization = token?.let { "Bearer $it" },
-                    request = mapOf("visitorId" to first.visitorId, "events" to events)
+                    request = mapOf(
+                        "visitorId" to first.visitorId,
+                        "events" to events,
+                        "queueDiagnostics" to mapOf(
+                            "pendingCount" to pendingCount,
+                            "oldestPendingAgeSeconds" to oldestAgeSeconds.coerceAtMost(2_592_000L),
+                            "workerAttempt" to runAttemptCount.coerceAtMost(20),
+                            "batchSize" to batch.size
+                        )
+                    )
                 )
                 dao.deleteByIds(batch.map { it.eventId })
                 sentBatches += 1
