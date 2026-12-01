@@ -101,7 +101,8 @@ fun CatalogoScreen(
     isPagedProductsFresh: Boolean = true,
     searchQuery: String? = null,
     onSearchQueryChange: ((String) -> Unit)? = null,
-    recommendedProducts: List<Product> = emptyList()
+    recommendedProducts: List<Product> = emptyList(),
+    onRecommendationImpression: (Product) -> Unit = {}
 ) {
     var localSearchQuery by remember { mutableStateOf("") }
     val activeSearchQuery = searchQuery ?: localSearchQuery
@@ -290,6 +291,7 @@ fun CatalogoScreen(
                             savedProductIds = savedProductIds,
                             onProductClick = onProductClick,
                             onRecommendationClick = onRecommendedProductClick,
+                            onRecommendationImpression = onRecommendationImpression,
                             onToggleSaveProduct = { productId, _ ->
                                 onToggleSaveProduct(productId)
                             },

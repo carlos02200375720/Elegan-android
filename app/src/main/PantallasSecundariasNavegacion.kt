@@ -189,6 +189,9 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
                         catalogoViewModel.selectProduct(recommended)
                         onNavigateTo(RutaApp.Producto(recommended.productId()))
                     },
+                    onRecommendationImpression = { recommended ->
+                        catalogoViewModel.recordRecommendationImpression(recommended.productId(), "detail")
+                    },
                     onToggleSaveRecommended = { recommendedId, onResult ->
                         onRequireAuth("Regístrate para guardar prendas en tu colección.") {
                             interaccionesViewModel.toggleSaveProduct(recommendedId, onResult)

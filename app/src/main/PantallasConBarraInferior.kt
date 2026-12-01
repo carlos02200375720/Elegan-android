@@ -316,6 +316,9 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                     catalogoViewModel.selectProduct(prod)
                     onNavigateTo(RutaApp.Producto(prod.productId()))
                 },
+                onRecommendationImpression = { prod ->
+                    catalogoViewModel.recordRecommendationImpression(prod.productId(), "home")
+                },
                 onNavigateToMenu = { onNavigateTo(RutaApp.Categoria) },
                 onNavigateToCategoryMenu = { onNavigateTo(RutaApp.Categoria) },
                 onNavigateToChats = { onNavigateTo(RutaApp.Chats) },
@@ -376,6 +379,9 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                     catalogoViewModel.recordRecommendationClick(prod.productId(), "catalog")
                     catalogoViewModel.selectProduct(prod)
                     onNavigateTo(RutaApp.Producto(prod.productId()))
+                },
+                onRecommendationImpression = { prod ->
+                    catalogoViewModel.recordRecommendationImpression(prod.productId(), "catalog")
                 },
                 onQuickAddToCart = { prod ->
                     onRequireAuth("Regístrate para agregar productos a tu carrito.") {

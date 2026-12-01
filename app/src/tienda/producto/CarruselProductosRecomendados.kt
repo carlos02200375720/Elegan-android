@@ -9,14 +9,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,14 +45,42 @@ fun CarruselProductosRecomendados(
     savedProductIds: Set<String>,
     onProductClick: (Product) -> Unit,
     onRecommendationClick: ((Product) -> Unit)? = null,
+    onRecommendationImpression: ((Product) -> Unit)? = null,
     onToggleSaveProduct: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (recommendedProducts.isEmpty()) return
 
+    val listState = rememberLazyListState()
+    val sentImpressions = remember(recommendedProducts) { mutableSetOf<String>() }
+    var carouselOnScreen by remember { mutableStateOf(false) }
+    val screenHeightPx = with(LocalDensity.current) {
+        LocalConfiguration.current.screenHeightDp.dp.toPx()
+    }
+
+    LaunchedEffect(listState, recommendedProducts, carouselOnScreen, onRecommendationImpression) {
+        snapshotFlow {
+            if (!carouselOnScreen) emptyList()
+            else listState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
+                recommendedProducts.getOrNull(info.index)?.let { product -> product to info.index }
+            }
+        }.collect { visibleItems ->
+            visibleItems.forEach { (product, _) ->
+                val productId = product.productId()
+                if (productId.isNotBlank() && sentImpressions.add(productId)) {
+                    onRecommendationImpression?.invoke(product)
+                }
+            }
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .onGloballyPositioned { coordinates ->
+                val bounds = coordinates.boundsInWindow()
+                carouselOnScreen = bounds.bottom > 0f && bounds.top < screenHeightPx
+            }
             .testTag("recommended_products_section")
     ) {
         HorizontalDivider(
@@ -60,6 +99,7 @@ fun CarruselProductosRecomendados(
         Spacer(modifier = Modifier.height(12.dp))
 
         LazyRow(
+            state = listState,
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier

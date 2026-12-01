@@ -70,6 +70,7 @@ internal fun ContenidoFeedInicio(
     onAnnouncementClick: (Announcement) -> Unit,
     onNavigateToProduct: (Product) -> Unit,
     onRecommendedProductClick: (Product) -> Unit = onNavigateToProduct,
+    onRecommendationImpression: (Product) -> Unit = {},
     onNavigateToMenu: () -> Unit,
     onNavigateToChats: () -> Unit,
     modifier: Modifier = Modifier,
@@ -142,6 +143,7 @@ internal fun ContenidoFeedInicio(
                         savedProductIds = savedProductIds + localSavedProductIds,
                         onProductClick = onNavigateToProduct,
                         onRecommendationClick = onRecommendedProductClick,
+                        onRecommendationImpression = onRecommendationImpression,
                         onToggleSaveProduct = { productId, willSave ->
                             val saveHandler = onToggleSaveProduct
                             if (saveHandler != null) {

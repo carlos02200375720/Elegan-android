@@ -294,33 +294,61 @@ class CatalogoViewModel(
         _searchQuery.value = query
     }
 
-    private suspend fun registrarImpresionesRecomendadas(
+    private fun prepararAtribucionesRecomendadas(
         products: List<Product>,
         placement: String
     ) {
         if (products.isEmpty()) return
         val requestId = UUID.randomUUID().toString()
-        val events = products.mapIndexed { index, product ->
+        products.forEachIndexed { index, product ->
             val productId = product.productId()
-            val attribution = AtribucionRecomendacion.registrar(
+            AtribucionRecomendacion.registrar(
                 requestId = requestId,
                 placement = placement,
                 productId = productId,
                 position = index,
                 modelVersion = repository.getRecommendationModelVersion(placement, productId)
             )
-            mapOf(
-                "eventType" to "recommendation_impression",
-                "productId" to productId,
-                "placement" to placement,
-                "source" to "recommendation",
-                "position" to index,
-                "modelVersion" to attribution.modelVersion,
-                "recommendationRequestId" to attribution.recommendationRequestId,
-                "impressionId" to attribution.impressionId
-            )
         }
-        repository.recordLearningEvents(events)
+    }
+
+    private suspend fun registrarImpresionSiNecesaria(
+        attribution: AtribucionRecomendacion.Contexto
+    ) {
+        if (!AtribucionRecomendacion.marcarImpresionRegistrada(attribution.impressionId)) return
+        try {
+            repository.recordLearningEvent(
+                eventType = "recommendation_impression",
+                productId = attribution.productId,
+                placement = attribution.placement,
+                source = "recommendation",
+                position = attribution.position,
+                modelVersion = attribution.modelVersion,
+                recommendationRequestId = attribution.recommendationRequestId,
+                impressionId = attribution.impressionId
+            )
+        } catch (error: Exception) {
+            AtribucionRecomendacion.cancelarRegistroImpresion(attribution.impressionId)
+            throw error
+        }
+    }
+
+    fun recordRecommendationImpression(productId: String, placement: String) {
+        if (productId.isBlank()) return
+        val attribution = AtribucionRecomendacion.obtener(placement, productId) ?: return
+        viewModelScope.launch {
+            try {
+                registrarImpresionSiNecesaria(attribution)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                MonitorErrores.registrarAdvertencia(
+                    "EleganLearningEvents",
+                    "No se pudo registrar la impresión visible de una recomendación.",
+                    error
+                )
+            }
+        }
     }
 
     fun loadHomeRecommendations() {
@@ -330,16 +358,7 @@ class CatalogoViewModel(
                 val items = repository.getRecommendations(placement = "home", limit = 12)
                 if (request == homeRecommendationRequest) {
                     _homeRecommendedProducts.value = items
-                    runCatching {
-                        registrarImpresionesRecomendadas(items, "home")
-                    }.onFailure { error ->
-                        if (error is CancellationException) throw error
-                        MonitorErrores.registrarAdvertencia(
-                            "EleganLearningEvents",
-                            "No se pudieron registrar las impresiones de recomendaciones.",
-                            error
-                        )
-                    }
+                    prepararAtribucionesRecomendadas(items, "home")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -361,6 +380,7 @@ class CatalogoViewModel(
         viewModelScope.launch {
             try {
                 val attribution = AtribucionRecomendacion.obtener(placement, productId)
+                if (attribution != null) registrarImpresionSiNecesaria(attribution)
                 repository.recordLearningEvent(
                     eventType = "recommendation_click",
                     productId = productId,
@@ -411,16 +431,7 @@ class CatalogoViewModel(
                 )
                 if (request == catalogRecommendationRequest) {
                     _catalogRecommendedProducts.value = items
-                    runCatching {
-                        registrarImpresionesRecomendadas(items, "catalog")
-                    }.onFailure { error ->
-                        if (error is CancellationException) throw error
-                        MonitorErrores.registrarAdvertencia(
-                            "EleganLearningEvents",
-                            "No se pudieron registrar las impresiones de recomendaciones.",
-                            error
-                        )
-                    }
+                    prepararAtribucionesRecomendadas(items, "catalog")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -450,16 +461,7 @@ class CatalogoViewModel(
                     .filter { it.productId() != productId }
                 if (requestedRecommendationsFor == productId) {
                     _recommendedProducts.value = result
-                    runCatching {
-                        registrarImpresionesRecomendadas(result, "detail")
-                    }.onFailure { error ->
-                        if (error is CancellationException) throw error
-                        MonitorErrores.registrarAdvertencia(
-                            "EleganLearningEvents",
-                            "No se pudieron registrar las impresiones de recomendaciones.",
-                            error
-                        )
-                    }
+                    prepararAtribucionesRecomendadas(result, "detail")
                 }
             } catch (e: CancellationException) {
                 throw e

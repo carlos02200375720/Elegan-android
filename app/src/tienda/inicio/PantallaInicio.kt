@@ -60,6 +60,7 @@ fun InicioScreen(
     onAnnouncementClick: (Announcement) -> Unit = {},
     onNavigateToProduct: (Product) -> Unit,
     onRecommendedProductClick: (Product) -> Unit = onNavigateToProduct,
+    onRecommendationImpression: (Product) -> Unit = {},
     onNavigateToMenu: () -> Unit,
     onNavigateToCategoryMenu: () -> Unit = onNavigateToMenu,
     onNavigateToChats: () -> Unit,
@@ -193,6 +194,7 @@ fun InicioScreen(
             onAnnouncementClick = onAnnouncementClick,
             onNavigateToProduct = onNavigateToProduct,
             onRecommendedProductClick = onRecommendedProductClick,
+            onRecommendationImpression = onRecommendationImpression,
             onNavigateToMenu = onNavigateToMenu,
             onNavigateToChats = onNavigateToChats,
             modifier = Modifier

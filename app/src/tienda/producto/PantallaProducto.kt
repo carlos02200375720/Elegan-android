@@ -53,6 +53,7 @@ fun ProductoScreen(
     recommendedProducts: List<Product> = emptyList(),
     savedProductIds: Set<String> = emptySet(),
     onSelectRecommendedProduct: (Product) -> Unit = {},
+    onRecommendationImpression: (Product) -> Unit = {},
     onToggleSaveRecommended: (String, (Result<Boolean>) -> Unit) -> Unit = { _, _ -> },
     commentCount: Int = 0,
     publicationComments: List<PublicationComment> = emptyList(),
@@ -196,6 +197,7 @@ fun ProductoScreen(
                             categories = categories,
                             savedProductIds = savedProductIds,
                             onProductClick = onSelectRecommendedProduct,
+                            onRecommendationImpression = onRecommendationImpression,
                             onToggleSaveProduct = { recommendedId, willSave ->
                                 onToggleSaveRecommended(recommendedId) { result ->
                                     notifyMessage(

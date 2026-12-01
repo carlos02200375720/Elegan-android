@@ -10,8 +10,16 @@ import com.example.data.remote.MobileSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.Instant
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import retrofit2.HttpException
+
+private fun formatOccurredAt(epochMs: Long): String =
+    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }.format(Date(epochMs))
 
 /**
  * Drena la cola Room en lotes. Los eventId no se regeneran al reintentar:
@@ -58,7 +66,7 @@ class EnviadorEventosAprendizajeWorker internal constructor(
                         event.position?.let { put("position", it) }
                         event.queryLength?.let { put("queryLength", it) }
                         put("sessionId", event.sessionId)
-                        put("occurredAt", Instant.ofEpochMilli(event.createdAt).toString())
+                        put("occurredAt", formatOccurredAt(event.createdAt))
                         event.modelVersion?.let { put("modelVersion", it) }
                         event.recommendationRequestId?.let { put("recommendationRequestId", it) }
                         event.impressionId?.let { put("impressionId", it) }

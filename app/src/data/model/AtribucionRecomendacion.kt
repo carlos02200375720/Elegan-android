@@ -15,6 +15,7 @@ internal object AtribucionRecomendacion {
     )
 
     private val porProducto = ConcurrentHashMap<String, Contexto>()
+    private val impresionesRegistradas = ConcurrentHashMap.newKeySet<String>()
 
     fun registrar(
         requestId: String,
@@ -24,7 +25,13 @@ internal object AtribucionRecomendacion {
         modelVersion: String?
     ): Contexto {
         val now = System.currentTimeMillis()
-        porProducto.entries.removeIf { now - it.value.createdAtMs > MAX_AGE_MS }
+        porProducto.entries.toList().forEach { entry ->
+            if (now - entry.value.createdAtMs > MAX_AGE_MS &&
+                porProducto.remove(entry.key, entry.value)
+            ) {
+                impresionesRegistradas.remove(entry.value.impressionId)
+            }
+        }
         val context = Contexto(
             recommendationRequestId = requestId,
             impressionId = UUID.randomUUID().toString(),
@@ -36,6 +43,13 @@ internal object AtribucionRecomendacion {
         )
         porProducto["$placement:$productId"] = context
         return context
+    }
+
+    fun marcarImpresionRegistrada(impressionId: String): Boolean =
+        impressionId.isNotBlank() && impresionesRegistradas.add(impressionId)
+
+    fun cancelarRegistroImpresion(impressionId: String) {
+        impresionesRegistradas.remove(impressionId)
     }
 
     fun obtener(placement: String, productId: String): Contexto? =
