@@ -10,6 +10,7 @@ import com.example.data.remote.MobileSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import retrofit2.HttpException
 
 /**
@@ -57,6 +58,7 @@ class EnviadorEventosAprendizajeWorker internal constructor(
                         event.position?.let { put("position", it) }
                         event.queryLength?.let { put("queryLength", it) }
                         put("sessionId", event.sessionId)
+                        put("occurredAt", Instant.ofEpochMilli(event.createdAt).toString())
                         event.modelVersion?.let { put("modelVersion", it) }
                         event.recommendationRequestId?.let { put("recommendationRequestId", it) }
                         event.impressionId?.let { put("impressionId", it) }
