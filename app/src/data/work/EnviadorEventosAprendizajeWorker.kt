@@ -100,13 +100,47 @@ class EnviadorEventosAprendizajeWorker internal constructor(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (http: HttpException) {
+            reportQueueFailure(
+                dao,
+                if (http.code() >= 500) "http_server" else "http_client",
+                http.code()
+            )
             if (http.code() in RETRYABLE_HTTP_CODES || http.code() >= 500) {
                 Result.retry()
             } else {
                 Result.failure()
             }
         } catch (_: Throwable) {
+            reportQueueFailure(dao, "network", null)
             Result.retry()
+        }
+    }
+
+    private suspend fun reportQueueFailure(
+        dao: com.example.data.local.PendingLearningEventDao,
+        failureType: String,
+        httpStatus: Int?
+    ) {
+        val oldest = dao.oldestEvent() ?: return
+        val pendingCount = dao.countPending()
+        val oldestAgeSeconds = ((System.currentTimeMillis() - oldest.createdAt) / 1000L)
+            .coerceAtLeast(0L).coerceAtMost(2_592_000L)
+        val request = mapOf(
+            "failureType" to failureType,
+            "httpStatus" to httpStatus,
+            "queueDiagnostics" to mapOf(
+                "pendingCount" to pendingCount,
+                "oldestPendingAgeSeconds" to oldestAgeSeconds,
+                "workerAttempt" to runAttemptCount.coerceAtMost(20),
+                "batchSize" to 0
+            )
+        )
+        try {
+            apiProvider().recordLearningQueueDiagnostic(request)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            // La telemetría nunca debe sustituir el resultado del envío original.
         }
     }
 
