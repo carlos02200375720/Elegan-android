@@ -23,6 +23,9 @@ internal interface PendingLearningEventDao {
     @Query("DELETE FROM pending_learning_events WHERE eventId IN (:eventIds)")
     suspend fun deleteByIds(eventIds: List<String>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun archiveRejected(events: List<FailedLearningEventEntity>)
+
     @Query("SELECT COUNT(*) FROM pending_learning_events")
     suspend fun countPending(): Int
 }
