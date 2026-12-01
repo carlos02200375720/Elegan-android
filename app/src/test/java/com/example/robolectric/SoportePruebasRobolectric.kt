@@ -103,6 +103,10 @@ internal open class BaseFakeEleganAuthApi : EleganAuthApi {
         request: Map<String, Any?>
     ): Map<String, Any?> = mapOf("accepted" to 1, "duplicates" to 0)
 
+    override suspend fun recordLearningQueueDiagnostic(
+        request: Map<String, Any?>
+    ): Map<String, Any?> = mapOf("accepted" to true)
+
     override suspend fun recommendedProducts(
         productId: String,
         authorization: String?,
