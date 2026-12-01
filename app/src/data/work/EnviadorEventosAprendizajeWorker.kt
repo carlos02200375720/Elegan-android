@@ -42,12 +42,14 @@ class EnviadorEventosAprendizajeWorker internal constructor(
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val dao = databaseProvider().pendingLearningEventDao()
+        var activeBatch: List<com.example.data.local.PendingLearningEventEntity> = emptyList()
         try {
             var sentBatches = 0
             while (sentBatches < MAX_BATCHES_PER_RUN) {
                 val first = dao.oldestEvent() ?: return@withContext Result.success()
                 val batch = dao.getBatch(first.visitorId, first.userId, BATCH_SIZE)
                 if (batch.isEmpty()) continue
+                activeBatch = batch
 
                 val currentUserId = MobileSession.userId(applicationContext)
                 val token = if (first.userId != null && first.userId == currentUserId) {
@@ -105,10 +107,48 @@ class EnviadorEventosAprendizajeWorker internal constructor(
                 if (http.code() >= 500) "http_server" else "http_client",
                 http.code()
             )
-            if (http.code() in RETRYABLE_HTTP_CODES || http.code() >= 500) {
-                Result.retry()
-            } else {
-                Result.failure()
+            when {
+                http.code() in RETRYABLE_HTTP_CODES || http.code() >= 500 ||
+                    http.code() in AUTH_HTTP_CODES -> Result.retry()
+                http.code() in PERMANENT_HTTP_CODES && activeBatch.isNotEmpty() -> {
+                    val failedAt = System.currentTimeMillis()
+                    val archived = activeBatch.map { event ->
+                        com.example.data.local.FailedLearningEventEntity(
+                            eventId = event.eventId,
+                            eventType = event.eventType,
+                            productId = event.productId,
+                            categoryId = event.categoryId,
+                            placement = event.placement,
+                            source = event.source,
+                            position = event.position,
+                            queryLength = event.queryLength,
+                            sessionId = event.sessionId,
+                            visitorId = event.visitorId,
+                            userId = event.userId,
+                            modelVersion = event.modelVersion,
+                            recommendationRequestId = event.recommendationRequestId,
+                            impressionId = event.impressionId,
+                            createdAt = event.createdAt,
+                            failureType = "http_client",
+                            httpStatus = http.code(),
+                            failedAt = failedAt
+                        )
+                    }
+                    try {
+                        // Primero archiva; solo después elimina de la cola activa.
+                        dao.archiveRejected(archived)
+                        dao.deleteByIds(activeBatch.map { it.eventId })
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Throwable) {
+                        return@withContext Result.retry()
+                    }
+                    if (dao.countPending() > 0) {
+                        ProgramadorColaEventosAprendizaje.solicitarEnvio(applicationContext)
+                    }
+                    Result.success()
+                }
+                else -> Result.failure()
             }
         } catch (_: Throwable) {
             reportQueueFailure(dao, "network", null)
@@ -148,5 +188,8 @@ class EnviadorEventosAprendizajeWorker internal constructor(
         const val BATCH_SIZE = 50
         private const val MAX_BATCHES_PER_RUN = 10
         private val RETRYABLE_HTTP_CODES = setOf(408, 425, 429)
+        private val AUTH_HTTP_CODES = setOf(401, 403)
+        private val PERMANENT_HTTP_CODES =
+            (400..499).filterNot { it in RETRYABLE_HTTP_CODES || it in AUTH_HTTP_CODES }.toSet()
     }
 }
