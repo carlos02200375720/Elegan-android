@@ -8,6 +8,7 @@ import com.example.data.error.ResultWrapper
 import com.example.data.local.EleganDatabase
 import com.example.data.local.AlmacenPreferenciasUsuario
 import com.example.data.model.Announcement
+import com.example.data.model.AtribucionRecomendacion
 import com.example.data.model.BankAccountInfo
 import com.example.data.model.CartItem
 import com.example.data.model.CashOnDeliveryConfig
@@ -157,9 +158,12 @@ class EleganRepository internal constructor(
         source: String? = null,
         position: Int? = null,
         queryLength: Int? = null,
-        modelVersion: String? = null
+        modelVersion: String? = null,
+        recommendationRequestId: String? = null,
+        impressionId: String? = null
     ) = catalogoRepo.recordLearningEvent(
-        eventType, productId, categoryId, placement, source, position, queryLength, modelVersion
+        eventType, productId, categoryId, placement, source, position, queryLength,
+        modelVersion, recommendationRequestId, impressionId
     )
 
     suspend fun recordLearningEvents(events: List<Map<String, Any?>>) =
@@ -201,7 +205,24 @@ class EleganRepository internal constructor(
         selectedSize: String,
         quantity: Long = 1L,
         selectedColor: String = ""
-    ) = carritoRepo.addToCart(product, selectedSize, quantity, selectedColor)
+    ) {
+        val attribution = AtribucionRecomendacion.obtenerMasReciente(product.id)
+        carritoRepo.addToCart(product, selectedSize, quantity, selectedColor, attribution)
+        if (attribution != null) {
+            runCatching {
+                catalogoRepo.recordLearningEvent(
+                    eventType = "add_to_cart",
+                    productId = product.id,
+                    placement = attribution.placement,
+                    source = "recommendation",
+                    position = attribution.position,
+                    modelVersion = attribution.modelVersion,
+                    recommendationRequestId = attribution.recommendationRequestId,
+                    impressionId = attribution.impressionId
+                )
+            }
+        }
+    }
 
     suspend fun updateCartQuantity(cartItemId: String, newQuantity: Long) =
         carritoRepo.updateCartQuantity(cartItemId, newQuantity)

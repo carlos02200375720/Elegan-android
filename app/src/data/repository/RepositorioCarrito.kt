@@ -7,6 +7,7 @@ import com.example.data.error.ErrorApi
 import com.example.data.error.ResultWrapper
 import com.example.data.error.safeApiCall
 import com.example.data.model.CartItem
+import com.example.data.model.AtribucionRecomendacion
 import com.example.data.model.Product
 import com.example.data.model.parseWholeMoney
 import com.example.data.model.resolveBackendMediaUrl
@@ -126,7 +127,8 @@ internal class RepositorioCarrito(
         product: Product,
         selectedSize: String,
         quantity: Long = 1L,
-        selectedColor: String = ""
+        selectedColor: String = "",
+        attribution: AtribucionRecomendacion.Contexto? = null
     ) = withContext(Dispatchers.IO) {
         val productId = product.id
         require(productId.isNotBlank() && quantity > 0)
@@ -175,19 +177,26 @@ internal class RepositorioCarrito(
                 throw err.toException()
             }
 
-            val payload = mapOf(
-                "productId" to productId,
-                "product_id" to productId,
-                "name" to product.name,
-                "price" to product.price,
-                "imageUrl" to product.imageUrl,
-                "selectedSize" to selectedSize,
-                "size" to selectedSize,
-                "selectedColor" to selectedColor,
-                "color" to selectedColor,
-                "selectedShippingId" to selectedShippingId,
-                "quantity" to quantity
-            )
+            val payload = buildMap<String, Any?> {
+                put("productId", productId)
+                put("product_id", productId)
+                put("name", product.name)
+                put("price", product.price)
+                put("imageUrl", product.imageUrl)
+                put("selectedSize", selectedSize)
+                put("size", selectedSize)
+                put("selectedColor", selectedColor)
+                put("color", selectedColor)
+                put("selectedShippingId", selectedShippingId)
+                put("quantity", quantity)
+                attribution?.let {
+                    put("recommendationRequestId", it.recommendationRequestId)
+                    put("impressionId", it.impressionId)
+                    put("recommendationPlacement", it.placement)
+                    put("recommendationPosition", it.position)
+                    it.modelVersion?.let { version -> put("recommendationModelVersion", version) }
+                }
+            }
 
             val result = safeApiCall(
                 tag = "EleganCart",

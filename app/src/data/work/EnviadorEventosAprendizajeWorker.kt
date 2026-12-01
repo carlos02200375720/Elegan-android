@@ -58,6 +58,8 @@ class EnviadorEventosAprendizajeWorker internal constructor(
                         event.queryLength?.let { put("queryLength", it) }
                         put("sessionId", event.sessionId)
                         event.modelVersion?.let { put("modelVersion", it) }
+                        event.recommendationRequestId?.let { put("recommendationRequestId", it) }
+                        event.impressionId?.let { put("impressionId", it) }
                     }
                 }
 

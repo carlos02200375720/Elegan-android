@@ -351,7 +351,9 @@ internal class RepositorioCatalogo(
         source: String? = null,
         position: Int? = null,
         queryLength: Int? = null,
-        modelVersion: String? = null
+        modelVersion: String? = null,
+        recommendationRequestId: String? = null,
+        impressionId: String? = null
     ) = recordLearningEvents(
         listOf(
             buildMap {
@@ -363,6 +365,8 @@ internal class RepositorioCatalogo(
                 position?.let { put("position", it) }
                 queryLength?.let { put("queryLength", it) }
                 modelVersion?.let { put("modelVersion", it) }
+                recommendationRequestId?.let { put("recommendationRequestId", it) }
+                impressionId?.let { put("impressionId", it) }
             }
         )
     )
@@ -373,7 +377,7 @@ internal class RepositorioCatalogo(
         require(events.size <= 50) { "El lote de eventos no puede superar 50 elementos." }
         val allowedTypes = setOf(
             "product_impression", "search", "category_view",
-            "recommendation_impression", "recommendation_click"
+            "recommendation_impression", "recommendation_click", "add_to_cart"
         )
         require(events.all { event -> (event["eventType"] as? String)?.let(allowedTypes::contains) == true }) {
             "Este canal solo admite eventos analíticos que no estén registrados por operaciones existentes."
@@ -396,7 +400,9 @@ internal class RepositorioCatalogo(
                 sessionId = learningSessionId,
                 visitorId = visitorId,
                 userId = userId,
-                modelVersion = (event["modelVersion"] as? String)?.takeIf(String::isNotBlank)
+                modelVersion = (event["modelVersion"] as? String)?.takeIf(String::isNotBlank),
+                recommendationRequestId = (event["recommendationRequestId"] as? String)?.takeIf(String::isNotBlank),
+                impressionId = (event["impressionId"] as? String)?.takeIf(String::isNotBlank)
             )
         }
         db.pendingLearningEventDao().insertAll(pending)

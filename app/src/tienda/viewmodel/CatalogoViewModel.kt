@@ -6,6 +6,7 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.example.data.error.ErrorApi
 import com.example.data.model.Announcement
+import com.example.data.model.AtribucionRecomendacion
 import com.example.data.model.CategoryItem
 import com.example.data.model.Product
 import com.example.data.model.productId
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 /**
  * ViewModel dedicado a los flujos de Inicio, Catálogo, Categorías y Detalle de Producto.
@@ -292,6 +294,35 @@ class CatalogoViewModel(
         _searchQuery.value = query
     }
 
+    private suspend fun registrarImpresionesRecomendadas(
+        products: List<Product>,
+        placement: String
+    ) {
+        if (products.isEmpty()) return
+        val requestId = UUID.randomUUID().toString()
+        val events = products.mapIndexed { index, product ->
+            val productId = product.productId()
+            val attribution = AtribucionRecomendacion.registrar(
+                requestId = requestId,
+                placement = placement,
+                productId = productId,
+                position = index,
+                modelVersion = repository.getRecommendationModelVersion(placement, productId)
+            )
+            mapOf(
+                "eventType" to "recommendation_impression",
+                "productId" to productId,
+                "placement" to placement,
+                "source" to "recommendation",
+                "position" to index,
+                "modelVersion" to attribution.modelVersion,
+                "recommendationRequestId" to attribution.recommendationRequestId,
+                "impressionId" to attribution.impressionId
+            )
+        }
+        repository.recordLearningEvents(events)
+    }
+
     fun loadHomeRecommendations() {
         val request = ++homeRecommendationRequest
         viewModelScope.launch {
@@ -300,16 +331,7 @@ class CatalogoViewModel(
                 if (request == homeRecommendationRequest) {
                     _homeRecommendedProducts.value = items
                     runCatching {
-                        repository.recordLearningEvents(items.mapIndexed { index, item ->
-                            mapOf(
-                                "eventType" to "recommendation_impression",
-                                "productId" to item.productId(),
-                                "placement" to "home",
-                                "source" to "recommendation",
-                                "position" to index,
-                                "modelVersion" to repository.getRecommendationModelVersion("home", item.productId())
-                            )
-                        })
+                        registrarImpresionesRecomendadas(items, "home")
                     }.onFailure { error ->
                         if (error is CancellationException) throw error
                         MonitorErrores.registrarAdvertencia(
@@ -338,12 +360,16 @@ class CatalogoViewModel(
         if (productId.isBlank()) return
         viewModelScope.launch {
             try {
+                val attribution = AtribucionRecomendacion.obtener(placement, productId)
                 repository.recordLearningEvent(
                     eventType = "recommendation_click",
                     productId = productId,
                     placement = placement,
                     source = "recommendation",
-                    modelVersion = repository.getRecommendationModelVersion(placement, productId)
+                    modelVersion = attribution?.modelVersion
+                        ?: repository.getRecommendationModelVersion(placement, productId),
+                    recommendationRequestId = attribution?.recommendationRequestId,
+                    impressionId = attribution?.impressionId
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -386,16 +412,7 @@ class CatalogoViewModel(
                 if (request == catalogRecommendationRequest) {
                     _catalogRecommendedProducts.value = items
                     runCatching {
-                        repository.recordLearningEvents(items.mapIndexed { index, item ->
-                            mapOf(
-                                "eventType" to "recommendation_impression",
-                                "productId" to item.productId(),
-                                "placement" to "catalog",
-                                "source" to "recommendation",
-                                "position" to index,
-                                "modelVersion" to repository.getRecommendationModelVersion("catalog", item.productId())
-                            )
-                        })
+                        registrarImpresionesRecomendadas(items, "catalog")
                     }.onFailure { error ->
                         if (error is CancellationException) throw error
                         MonitorErrores.registrarAdvertencia(
@@ -434,16 +451,7 @@ class CatalogoViewModel(
                 if (requestedRecommendationsFor == productId) {
                     _recommendedProducts.value = result
                     runCatching {
-                        repository.recordLearningEvents(result.mapIndexed { index, item ->
-                            mapOf(
-                                "eventType" to "recommendation_impression",
-                                "productId" to item.productId(),
-                                "placement" to "detail",
-                                "source" to "recommendation",
-                                "position" to index,
-                                "modelVersion" to repository.getRecommendationModelVersion("detail", item.productId())
-                            )
-                        })
+                        registrarImpresionesRecomendadas(result, "detail")
                     }.onFailure { error ->
                         if (error is CancellationException) throw error
                         MonitorErrores.registrarAdvertencia(
