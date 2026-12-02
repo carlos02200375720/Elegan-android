@@ -362,8 +362,9 @@ class EleganRepository internal constructor(
         text: String,
         mediaUri: String = "",
         mediaType: String = "",
-        scope: CoroutineScope
-    ) = mensajesRepo.sendSupportMessage(text, mediaUri, mediaType, scope)
+        scope: CoroutineScope,
+        clientMessageId: String = java.util.UUID.randomUUID().toString()
+    ) = mensajesRepo.sendSupportMessage(text, mediaUri, mediaType, scope, clientMessageId)
 
     suspend fun uploadMedia(mediaUri: Uri): String = mediaRepo.uploadMedia(mediaUri)
 
