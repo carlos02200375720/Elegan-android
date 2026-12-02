@@ -54,6 +54,9 @@ class PerfilYSoporteViewModel(
 
     fun clearSessionSnapshot() {
         _sessionUser.value = null
+        pendingSupportMessageFingerprint = null
+        pendingSupportMessageId = null
+        pendingSupportUploadedMediaUrl = null
     }
 
     fun refreshUserProfile() {
