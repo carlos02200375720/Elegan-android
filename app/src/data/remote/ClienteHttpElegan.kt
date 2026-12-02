@@ -141,9 +141,10 @@ object ClienteHttpElegan {
             .build()
     }
 
-    /** Cliente derivado sin AuthInterceptor para medios/CDN (Coil), compartiendo pool de conexiones. */
+    /** Cliente multimedia: el interceptor solo adjunta el token al host HTTPS oficial del backend, nunca a CDN externos. */
     val mediaClient: OkHttpClient by lazy {
         baseClient.newBuilder()
+            .addInterceptor(authInterceptor)
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
