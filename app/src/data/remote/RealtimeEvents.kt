@@ -63,9 +63,31 @@ object RealtimeEvents {
                                         authenticatedConnection = true
                                         retryDelayMs.set(1000L)
                                         enviarEstadoPresencia()
-                                        mutableEvents.tryEmit(
-                                            RealtimeEvent("supportMessages", "resync")
-                                        )
+                                        // Resincroniza todas las áreas tras conexión/reconexión.
+                                        // El Change Stream no reproduce eventos perdidos mientras
+                                        // el dispositivo estuvo desconectado.
+                                        listOf(
+                                            "products",
+                                            "store_categories",
+                                            "announcements",
+                                            "legal_documents",
+                                            "orders",
+                                            "cart",
+                                            "supportMessages",
+                                            "comments",
+                                            "likes",
+                                            "guardadas",
+                                            "publication_shares",
+                                            "coupons",
+                                            "bank_accounts",
+                                            "cash_on_delivery",
+                                            "blocked_users",
+                                            "usuarios"
+                                        ).forEach { collection ->
+                                            mutableEvents.tryEmit(
+                                                RealtimeEvent(collection, "resync")
+                                            )
+                                        }
                                     }
                                     "data_changed" -> {
                                         mutableEvents.tryEmit(
