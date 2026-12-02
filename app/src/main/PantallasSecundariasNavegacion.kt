@@ -484,8 +484,8 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
                 isAuthenticated = isAuthenticated,
                 onRequireAuth = onRequireAuth,
                 onNavigateToCart = { onNavigateTo(RutaApp.Carrito) },
-                onSendMessage = { text, mediaUri, mediaType ->
-                    perfilYSoporteViewModel.sendSupportMessage(text, mediaUri, mediaType)
+                onSendMessage = { text, mediaUri, mediaType, onResult ->
+                    perfilYSoporteViewModel.sendSupportMessage(text, mediaUri, mediaType, onResult)
                 },
                 onBack = { onBack(RutaApp.Inicio) }
             )
