@@ -156,7 +156,7 @@ internal open class BaseFakeEleganAuthApi : EleganAuthApi {
     override suspend fun getBankAccounts(authorization: String): Map<String, Any?> = emptyMap()
     override suspend fun createPaymentOrder(authorization: String, request: Map<String, Any?>): Map<String, Any?> = emptyMap()
     override suspend fun uploadPaymentProof(authorization: String, orderId: String, file: MultipartBody.Part): Map<String, Any?> = emptyMap()
-    override suspend fun getMessages(authorization: String): Map<String, Any?> = emptyMap()
+    override suspend fun getMessages(authorization: String, limit: Int, cursor: String?): Map<String, Any?> = emptyMap()
     override suspend fun sendMessage(authorization: String, request: Map<String, Any?>): Map<String, Any?> = emptyMap()
     override suspend fun uploadMedia(authorization: String, file: MultipartBody.Part): Map<String, Any?> = emptyMap()
     override suspend fun uploadSupportMedia(authorization: String, file: MultipartBody.Part): Map<String, Any?> = emptyMap()
