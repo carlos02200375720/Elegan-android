@@ -49,6 +49,8 @@ object RealtimeEvents {
                 val request = Request.Builder().url("$base/api/movil/events/ws").build()
                 var socket: WebSocket? = null
                 var presenceJob: Job? = null
+                var heartbeatWatchdogJob: Job? = null
+                val lastHeartbeatAt = AtomicLong(System.currentTimeMillis())
                 try {
                     socket = client.newWebSocket(request, object : WebSocketListener() {
                         override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -63,13 +65,19 @@ object RealtimeEvents {
                                         // El servidor confirmó la autenticación del socket.
                                         activeSocket = webSocket
                                         authenticatedConnection = true
+                                        lastHeartbeatAt.set(System.currentTimeMillis())
                                         retryDelayMs.set(1000L)
                                         enviarEstadoPresencia()
                                         if (hasConnectedBefore) emitirResincronizacionCompleta()
                                         hasConnectedBefore = true
                                     }
-                                    "resync_required" -> emitirResincronizacionCompleta()
+                                    "resync_required" -> {
+                                        lastHeartbeatAt.set(System.currentTimeMillis())
+                                        emitirResincronizacionCompleta()
+                                    }
+                                    "heartbeat" -> lastHeartbeatAt.set(System.currentTimeMillis())
                                     "data_changed" -> {
+                                        lastHeartbeatAt.set(System.currentTimeMillis())
                                         mutableEvents.tryEmit(
                                             RealtimeEvent(
                                                 collection = json.optString("collection"),
@@ -97,6 +105,16 @@ object RealtimeEvents {
                             if (!closed.isCompleted) closed.complete(Unit)
                         }
                     })
+                    heartbeatWatchdogJob = launch {
+                        while (isActive) {
+                            delay(INTERVALO_WATCHDOG_MS)
+                            if (System.currentTimeMillis() - lastHeartbeatAt.get() > TIMEOUT_HEARTBEAT_MS) {
+                                socket?.cancel()
+                                if (!closed.isCompleted) closed.complete(Unit)
+                                break
+                            }
+                        }
+                    }
                     presenceJob = launch {
                         while (isActive) {
                             delay(INTERVALO_PRESENCIA_MS)
@@ -108,6 +126,7 @@ object RealtimeEvents {
                     // La conexión se reintenta sin bloquear el hilo principal.
                 } finally {
                     presenceJob?.cancel()
+                    heartbeatWatchdogJob?.cancel()
                     if (activeSocket === socket) {
                         activeSocket = null
                         authenticatedConnection = false
@@ -173,4 +192,6 @@ object RealtimeEvents {
     }
 
     private const val INTERVALO_PRESENCIA_MS = 45_000L
+    private const val INTERVALO_WATCHDOG_MS = 30_000L
+    private const val TIMEOUT_HEARTBEAT_MS = 65_000L
 }
