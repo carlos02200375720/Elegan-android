@@ -68,7 +68,8 @@ class CatalogoViewModel(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val pagingRefreshTrigger = MutableStateFlow(0L)
+    private val homePagingRefreshTrigger = MutableStateFlow(0L)
+    private val catalogPagingRefreshTrigger = MutableStateFlow(0L)
 
     val products: StateFlow<List<Product>> = repository.observeProducts()
         .stateIn(
@@ -88,7 +89,7 @@ class CatalogoViewModel(
 
     /** Flujo paginado de Paging 3 para el feed principal de Inicio (solo productos en stock). */
     val pagedFeedProducts: Flow<PagingData<Product>> = if (enablePaging) {
-        pagingRefreshTrigger
+        homePagingRefreshTrigger
             .flatMapLatest {
                 repository.observePersonalizedPagedProducts(
                     placement = "home",
@@ -111,7 +112,7 @@ class CatalogoViewModel(
         combine(
             _selectedCategory,
             debouncedSearchQuery,
-            pagingRefreshTrigger
+            catalogPagingRefreshTrigger
         ) { category, query, _ ->
             category to query.ifBlank { null }
         }
@@ -207,13 +208,24 @@ class CatalogoViewModel(
 
     fun refreshProducts() {
         if (enablePaging) {
-            pagingRefreshTrigger.value += 1L
+            homePagingRefreshTrigger.value += 1L
+            catalogPagingRefreshTrigger.value += 1L
             repository.scheduleBackgroundCatalogSync(force = false)
         } else {
             viewModelScope.launch {
                 repository.refreshProducts()
             }
         }
+    }
+
+    fun refreshPersonalizedHomeFeed() {
+        homePagingRefreshTrigger.value += 1L
+        loadHomeRecommendations()
+    }
+
+    fun refreshPersonalizedCatalogFeed() {
+        catalogPagingRefreshTrigger.value += 1L
+        loadCatalogRecommendations(_selectedCategory.value)
     }
 
     fun refreshAnnouncements() {
