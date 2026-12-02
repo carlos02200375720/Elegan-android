@@ -58,14 +58,15 @@ object RealtimeEvents {
                                 val json = JSONObject(text)
                                 when (json.optString("type")) {
                                     "connected" -> {
-                                        // El servidor confirma la autenticación del socket.
+                                        // El servidor confirmó la autenticación del socket.
                                         activeSocket = webSocket
                                         authenticatedConnection = true
                                         retryDelayMs.set(1000L)
                                         enviarEstadoPresencia()
-                                        // Resincroniza todas las áreas tras conexión/reconexión.
-                                        // El Change Stream no reproduce eventos perdidos mientras
-                                        // el dispositivo estuvo desconectado.
+                                    }
+                                    "resync_required" -> {
+                                        // El Change Stream se recuperó. Recarga las áreas
+                                        // afectadas para cubrir los eventos perdidos.
                                         listOf(
                                             "products",
                                             "store_categories",
