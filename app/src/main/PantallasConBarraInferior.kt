@@ -231,7 +231,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
             onNavigateToPerfil = { onNavigateTo(RutaApp.Perfil) }
         ) {
             InicioScreen(
-                featuredProducts = inStockProducts,
+                featuredProducts = homeRecommendedProducts,
                 recommendedProducts = homeRecommendedProducts,
                 categories = categories,
                 announcements = announcements,
@@ -308,6 +308,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                     }
                 },
                 onNavigateToProduct = { prod ->
+                    catalogoViewModel.recordRecommendationClick(prod.productId(), "home")
                     catalogoViewModel.selectProduct(prod)
                     onNavigateTo(RutaApp.Producto(prod.productId()))
                 },
@@ -330,7 +331,10 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                     catalogoViewModel.refreshCategories()
                     catalogoViewModel.loadHomeRecommendations()
                 },
-                onVisibleProductsChanged = { ids -> interaccionesViewModel.onVisibleProductsChanged(ids, placement = "home") },
+                onVisibleProductsChanged = { ids ->
+                    interaccionesViewModel.onVisibleProductsChanged(ids, placement = "home")
+                    ids.forEach { catalogoViewModel.recordRecommendationImpression(it, "home") }
+                },
                 pagedProducts = pagedFeedProducts
             )
         }
@@ -364,7 +368,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
             onNavigateToPerfil = { onNavigateTo(RutaApp.Perfil) }
         ) {
             CatalogoScreen(
-                products = inStockProducts,
+                products = catalogRecommendedProducts,
                 recommendedProducts = catalogRecommendedProducts,
                 categories = categories,
                 categoryTitleById = categoryTitleById,
@@ -372,6 +376,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                 onCategoryChange = { catalogoViewModel.setCategory(it) },
                 onNavigateToMenu = { onNavigateTo(RutaApp.Categoria) },
                 onProductClick = { prod ->
+                    catalogoViewModel.recordRecommendationClick(prod.productId(), "catalog")
                     catalogoViewModel.selectProduct(prod)
                     onNavigateTo(RutaApp.Producto(prod.productId()))
                 },
@@ -382,6 +387,10 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                 },
                 onRecommendationImpression = { prod ->
                     catalogoViewModel.recordRecommendationImpression(prod.productId(), "catalog")
+                },
+                onVisibleProductsChanged = { ids ->
+                    interaccionesViewModel.onVisibleProductsChanged(ids, placement = "catalog")
+                    ids.forEach { catalogoViewModel.recordRecommendationImpression(it, "catalog") }
                 },
                 onQuickAddToCart = { prod ->
                     onRequireAuth("Regístrate para agregar productos a tu carrito.") {
