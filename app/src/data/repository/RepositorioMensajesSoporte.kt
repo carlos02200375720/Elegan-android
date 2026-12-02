@@ -9,6 +9,7 @@ import com.example.data.remote.EleganAuthApi
 import com.example.data.remote.MobileSession
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -137,7 +138,13 @@ internal class RepositorioMensajesSoporte(
         )
         // El HTTP 201 confirma la persistencia. La recarga es auxiliar: un fallo
         // posterior de lectura no debe convertir un envío confirmado en un falso error.
-        runCatching { refreshMessages() }
+        try {
+            refreshMessages()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // El envío ya fue confirmado por el servidor; la resincronización se reintentará por WebSocket.
+        }
     }
 
     private fun generarRespuestaSoporte(clean: String, mediaUrl: String): String {
