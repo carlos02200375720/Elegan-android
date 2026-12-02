@@ -102,7 +102,8 @@ internal class RepositorioMensajesSoporte(
         text: String,
         mediaUri: String = "",
         mediaType: String = "",
-        @Suppress("UNUSED_PARAMETER") scope: CoroutineScope
+        @Suppress("UNUSED_PARAMETER") scope: CoroutineScope,
+        clientMessageId: String = UUID.randomUUID().toString()
     ) = withContext(Dispatchers.IO) {
         ensureInitialized()
         val clean = text.trim()
@@ -113,13 +114,14 @@ internal class RepositorioMensajesSoporte(
         val token = activeBackendToken()
             ?: throw IllegalStateException("Debes iniciar sesión para contactar con soporte.")
 
+        val isPrivateSupportPath = cleanMedia.startsWith("/api/movil/messages/media/support/")
         if (cleanMedia.isNotBlank() &&
-            !cleanMedia.startsWith("https://", ignoreCase = true)
+            !cleanMedia.startsWith("https://", ignoreCase = true) &&
+            !isPrivateSupportPath
         ) {
-            throw IllegalArgumentException("El adjunto debe tener una URL HTTPS válida.")
+            throw IllegalArgumentException("El adjunto debe ser HTTPS o una ruta privada de soporte válida.")
         }
 
-        val clientMessageId = UUID.randomUUID().toString()
         val payload = mutableMapOf<String, Any?>(
             "text" to clean,
             "clientMessageId" to clientMessageId
