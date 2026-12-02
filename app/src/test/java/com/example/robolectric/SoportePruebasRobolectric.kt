@@ -92,6 +92,14 @@ internal open class BaseFakeEleganAuthApi : EleganAuthApi {
         query: String?,
         inStock: Boolean?
     ): Map<String, Any?> = products()
+    override suspend fun personalizedProductsPage(
+        authorization: String?,
+        page: Int,
+        limit: Int,
+        category: String?,
+        query: String?,
+        visitorId: String?
+    ): Map<String, Any?> = products()
     override suspend fun productById(productId: String): Map<String, Any?> = emptyMap()
     override suspend fun recordProductView(
         productId: String,
