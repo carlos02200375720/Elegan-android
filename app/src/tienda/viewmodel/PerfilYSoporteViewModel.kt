@@ -8,6 +8,7 @@ import com.example.data.model.UserProfile
 import com.example.data.observability.MonitorErrores
 import com.example.data.remote.AuthUser
 import com.example.data.repository.EleganRepository
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +28,8 @@ class PerfilYSoporteViewModel(
 ) : ViewModel() {
 
     private val _sessionUser = MutableStateFlow<AuthUser?>(repository.currentSessionUser())
+    private var pendingSupportMessageFingerprint: String? = null
+    private var pendingSupportMessageId: String? = null
     val sessionUser: StateFlow<AuthUser?> = _sessionUser.asStateFlow()
 
     val messages: StateFlow<List<SupportMessage>> = repository.observeMessages()
@@ -96,6 +99,12 @@ class PerfilYSoporteViewModel(
             onResult(false)
             return
         }
+        val fingerprint = listOf(text.trim(), mediaUri.trim(), mediaType.trim()).joinToString("|")
+        if (pendingSupportMessageFingerprint != fingerprint || pendingSupportMessageId == null) {
+            pendingSupportMessageFingerprint = fingerprint
+            pendingSupportMessageId = UUID.randomUUID().toString()
+        }
+        val clientMessageId = pendingSupportMessageId.orEmpty()
         viewModelScope.launch {
             var sent = false
             try {
@@ -108,11 +117,13 @@ class PerfilYSoporteViewModel(
                     return@launch
                 }
                 val isRemoteHttpsUrl = resolvedMediaUrl.startsWith("https://", ignoreCase = true)
-                if (resolvedMediaUrl.isNotBlank() && !isRemoteHttpsUrl) {
+                val isPrivateSupportPath = resolvedMediaUrl.startsWith("/api/movil/messages/media/support/")
+                if (resolvedMediaUrl.isNotBlank() && !isRemoteHttpsUrl && !isPrivateSupportPath) {
                     resolvedMediaUrl = repository.uploadSupportAttachment(Uri.parse(resolvedMediaUrl))
                 }
                 if (resolvedMediaUrl.isNotBlank() &&
-                    !resolvedMediaUrl.startsWith("https://", ignoreCase = true)
+                    !resolvedMediaUrl.startsWith("https://", ignoreCase = true) &&
+                    !resolvedMediaUrl.startsWith("/api/movil/messages/media/support/")
                 ) {
                     MonitorErrores.registrarError(
                         "EleganSoporte",
@@ -120,8 +131,12 @@ class PerfilYSoporteViewModel(
                     )
                     return@launch
                 }
-                repository.sendSupportMessage(text, resolvedMediaUrl, mediaType, viewModelScope)
+                repository.sendSupportMessage(
+                    text, resolvedMediaUrl, mediaType, viewModelScope, clientMessageId
+                )
                 sent = true
+                pendingSupportMessageFingerprint = null
+                pendingSupportMessageId = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
