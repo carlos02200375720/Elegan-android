@@ -24,6 +24,7 @@ import com.example.data.remote.MobileSession
 import com.example.data.work.ProgramadorSincronizacionProductos
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 class EleganRepository internal constructor(
     private val appContext: Context,
@@ -243,7 +244,25 @@ class EleganRepository internal constructor(
     suspend fun updateCartQuantity(cartItemId: String, newQuantity: Long) =
         carritoRepo.updateCartQuantity(cartItemId, newQuantity)
 
-    suspend fun removeFromCart(cartItemId: String) = carritoRepo.removeFromCart(cartItemId)
+    suspend fun removeFromCart(cartItemId: String) {
+        val removedItem = carritoRepo.observeCart().first()
+            .firstOrNull { it.id == cartItemId }
+        carritoRepo.removeFromCart(cartItemId)
+        val productId = removedItem?.productId?.takeIf { it.isNotBlank() } ?: return
+        val attribution = AtribucionRecomendacion.obtenerMasReciente(productId)
+        runCatching {
+            catalogoRepo.recordLearningEvent(
+                eventType = "remove_from_cart",
+                productId = productId,
+                placement = attribution?.placement,
+                source = "cart",
+                position = attribution?.position,
+                modelVersion = attribution?.modelVersion,
+                recommendationRequestId = attribution?.recommendationRequestId,
+                impressionId = attribution?.impressionId
+            )
+        }
+    }
 
     suspend fun clearCart() = carritoRepo.clearCart()
 
