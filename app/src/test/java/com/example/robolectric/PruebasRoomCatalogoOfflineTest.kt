@@ -360,9 +360,9 @@ class PruebasRoomCatalogoOfflineTest {
                 }
             }
             try {
-                // PagingDataPresenter necesita una solicitud de elemento, como haría la UI,
-                // para emitir viewport hints y activar la carga inicial de Paging 3.
-                presenter.get(0)
+                // Simula la acción de actualización de la UI para iniciar una generación
+                // de Paging 3 antes de esperar los estados del RemoteMediator y los datos de Room.
+                presenter.refresh()
                 val combinedStates = combine(
                     presenter.loadStateFlow.filterNotNull(),
                     presenter.onPagesUpdatedFlow.onStart { emit(Unit) }
