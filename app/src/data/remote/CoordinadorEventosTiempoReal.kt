@@ -38,10 +38,10 @@ enum class AccionRefrescoTiempoReal {
 class CoordinadorEventosTiempoReal(
     private val scope: CoroutineScope,
     private val onEjecutar: (AccionRefrescoTiempoReal) -> Unit,
-    private val delayPrivadoMs: Long = 350L,
-    private val delayGlobalBaseMs: Long = 1_500L,
-    private val delaySocialBaseMs: Long = 2_500L,
-    private val jitterMaximoMs: Long = 1_500L,
+    private val delayPrivadoMs: Long = 80L,
+    private val delayGlobalBaseMs: Long = 200L,
+    private val delaySocialBaseMs: Long = 300L,
+    private val jitterMaximoMs: Long = 300L,
     private val jitterProvider: (Long) -> Long = { max ->
         if (max <= 0L) 0L else Random.nextLong(0L, max + 1L)
     }
