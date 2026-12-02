@@ -112,6 +112,16 @@ internal interface EleganAuthApi {
         @Query("inStock") inStock: Boolean? = null
     ): Map<String, Any?>
 
+    @GET("api/movil/products/personalized")
+    suspend fun personalizedProductsPage(
+        @Header("Authorization") authorization: String?,
+        @Query("page") page: Int,
+        @Query("limit") limit: Int,
+        @Query("category") category: String? = null,
+        @Query("q") query: String? = null,
+        @Query("visitorId") visitorId: String? = null
+    ): Map<String, Any?>
+
     @GET("api/movil/products/{product_id}")
     suspend fun productById(@Path("product_id") productId: String): Map<String, Any?>
 
