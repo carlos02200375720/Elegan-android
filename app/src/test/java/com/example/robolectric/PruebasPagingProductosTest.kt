@@ -158,6 +158,7 @@ class PruebasPagingProductosTest {
         val context = obtenerContextoPrueba()
         val totalCatalogSize = 1_000
         val requestsRecorded = CopyOnWriteArrayList<Triple<Int, Int, Pair<String?, String?>>>()
+        val personalizedVisitors = CopyOnWriteArrayList<String?>()
 
         val fakeApi = object : BaseFakeEleganAuthApi() {
             override suspend fun productsPage(
@@ -195,9 +196,39 @@ class PruebasPagingProductosTest {
                     )
                 )
             }
+
+            override suspend fun personalizedProductsPage(
+                authorization: String?,
+                page: Int,
+                limit: Int,
+                category: String?,
+                query: String?,
+                visitorId: String?
+            ): Map<String, Any?> {
+                personalizedVisitors.add(visitorId)
+                return productsPage(page, limit, category, query, true) + mapOf(
+                    "recommendationRequestId" to "request-personalized-test",
+                    "modelVersion" to "test-model-v1"
+                )
+            }
         }
 
-        val catalogoRepo = RepositorioCatalogo(apiProvider = { fakeApi })
+        val catalogoRepo = RepositorioCatalogo(
+            apiProvider = { fakeApi },
+            visitorIdProvider = { "visitor-test-000001" }
+        )
+
+        val personalizedSnapshot = catalogoRepo.observePersonalizedPagedProducts(
+            placement = "home",
+            pageSize = 20,
+            prefetchDistance = 5,
+            maxSize = 60
+        ).asSnapshot {
+            scrollTo(index = 35)
+        }
+        assertTrue("El feed personalizado debe paginar productos para el visitante", personalizedSnapshot.size >= 40)
+        assertTrue(personalizedVisitors.isNotEmpty())
+        assertTrue(personalizedVisitors.all { it == "visitor-test-000001" })
 
         // Simular scroll hasta el elemento 35: solo debe solicitar páginas iniciales, jamás los 1,000 items
         val feedSnapshot = catalogoRepo.observePagedProducts(
