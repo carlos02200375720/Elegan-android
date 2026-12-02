@@ -17,6 +17,7 @@ import com.example.data.work.ProgramadorColaEventosAprendizaje
 import com.example.data.local.toDomain
 import com.example.data.local.toEntity
 import com.example.data.model.Product
+import com.example.data.model.AtribucionRecomendacion
 import com.example.data.model.toProduct
 import com.example.data.remote.ApiAutenticacionMovil
 import com.example.data.remote.EleganAuthApi
@@ -159,6 +160,95 @@ internal class RepositorioCatalogo(
                 )
             }
         ).flow
+    }
+
+    /**
+     * Feed personalizado por identidad. Deliberadamente no usa la tabla global de Room:
+     * una lista recomendada para un cliente nunca debe filtrarse a la sesión de otro cliente.
+     */
+    fun observePersonalizedPagedProducts(
+        placement: String,
+        category: String? = null,
+        query: String? = null,
+        pageSize: Int = ProductosPagingSource.DEFAULT_PAGE_SIZE,
+        prefetchDistance: Int = ProductosPagingSource.DEFAULT_PREFETCH_DISTANCE,
+        maxSize: Int = ProductosPagingSource.DEFAULT_MAX_MEMORY_ITEMS
+    ): Flow<PagingData<Product>> {
+        val safePageSize = pageSize.coerceIn(5, ProductosPagingSource.MAX_PAGE_SIZE)
+        val safePrefetch = prefetchDistance.coerceAtLeast(1)
+        val safeMaxSize = maxSize.coerceAtLeast(safePageSize + 2 * safePrefetch)
+        val cleanCategory = category?.trim()?.takeIf { it.isNotBlank() }
+        val cleanQuery = query?.trim()?.takeIf { it.isNotBlank() }
+        return Pager(
+            config = PagingConfig(
+                pageSize = safePageSize,
+                prefetchDistance = safePrefetch,
+                initialLoadSize = safePageSize,
+                maxSize = safeMaxSize,
+                enablePlaceholders = false
+            ),
+            pagingSourceFactory = {
+                ProductosPagingSource(
+                    fetchPage = { page, limit, cat, q, _ ->
+                        fetchPersonalizedProductsPage(
+                            placement = placement,
+                            page = page,
+                            limit = limit,
+                            category = cat,
+                            query = q
+                        )
+                    },
+                    category = cleanCategory,
+                    query = cleanQuery,
+                    inStockOnly = true
+                )
+            }
+        ).flow
+    }
+
+    private suspend fun fetchPersonalizedProductsPage(
+        placement: String,
+        page: Int,
+        limit: Int,
+        category: String?,
+        query: String?
+    ): PaginaProductos {
+        val token = tokenProvider()?.takeIf {
+            it.isNotBlank() && !it.startsWith("local_session_")
+        }
+        val visitorId = visitorIdProvider()?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("No hay un identificador de visitante para personalizar el catálogo.")
+        val response = apiProvider().personalizedProductsPage(
+            authorization = token?.let { "Bearer $it" },
+            page = page,
+            limit = limit,
+            category = category,
+            query = query,
+            visitorId = visitorId
+        )
+        val modelVersion = (response["modelVersion"] as? String)?.takeIf { it.isNotBlank() }
+        val requestId = (response["recommendationRequestId"] as? String)?.takeIf { it.isNotBlank() }
+        if (modelVersion != null) recommendationModelVersions[placement] = modelVersion
+        else recommendationModelVersions.remove(placement)
+        val pagina = extractPaginaProductos(response, page, limit)
+        if (requestId != null) {
+            pagina.items.forEachIndexed { index, product ->
+                val productId = product.productId()
+                if (productId.isNotBlank()) {
+                    AtribucionRecomendacion.registrar(
+                        requestId = requestId,
+                        placement = placement,
+                        productId = productId,
+                        position = ((page - 1) * limit) + index,
+                        modelVersion = modelVersion
+                    )
+                    if (modelVersion != null) {
+                        recommendationModelVersions["$placement:$productId"] = modelVersion
+                    }
+                }
+            }
+        }
+        return pagina
     }
 
     suspend fun fetchProductsPageResult(
