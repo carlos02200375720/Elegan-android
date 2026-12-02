@@ -108,6 +108,22 @@ class EleganRepository internal constructor(
         maxSize = maxSize
     )
 
+    fun observePersonalizedPagedProducts(
+        placement: String,
+        category: String? = null,
+        query: String? = null,
+        pageSize: Int = ProductosPagingSource.DEFAULT_PAGE_SIZE,
+        prefetchDistance: Int = ProductosPagingSource.DEFAULT_PREFETCH_DISTANCE,
+        maxSize: Int = ProductosPagingSource.DEFAULT_MAX_MEMORY_ITEMS
+    ): Flow<PagingData<Product>> = catalogoRepo.observePersonalizedPagedProducts(
+        placement = placement,
+        category = category,
+        query = query,
+        pageSize = pageSize,
+        prefetchDistance = prefetchDistance,
+        maxSize = maxSize
+    )
+
     fun observeProductsLoading(): Flow<Boolean> = catalogoRepo.observeLoading()
 
     fun observeProductsApiError(): Flow<ErrorApi?> = catalogoRepo.observeApiError()
