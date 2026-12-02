@@ -22,6 +22,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -54,6 +55,10 @@ import com.example.ui.components.LocalEleganNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.withContext
 
 internal fun filtrarProductosCatalogo(
@@ -102,7 +107,8 @@ fun CatalogoScreen(
     searchQuery: String? = null,
     onSearchQueryChange: ((String) -> Unit)? = null,
     recommendedProducts: List<Product> = emptyList(),
-    onRecommendationImpression: (Product) -> Unit = {}
+    onRecommendationImpression: (Product) -> Unit = {},
+    onVisibleProductsChanged: (List<String>) -> Unit = {}
 ) {
     var localSearchQuery by remember { mutableStateOf("") }
     val activeSearchQuery = searchQuery ?: localSearchQuery
@@ -211,6 +217,16 @@ fun CatalogoScreen(
     }
     val gridHeaderItemCount = remember(categories.isNotEmpty()) {
         (if (categories.isNotEmpty()) 1 else 0) + 1
+    }
+
+    LaunchedEffect(gridState, pagedProducts, onVisibleProductsChanged) {
+        val paging = pagedProducts ?: return@LaunchedEffect
+        snapshotFlow {
+            val loadedIds = paging.itemSnapshotList.items.associateBy { it.productId() }
+            gridState.layoutInfo.visibleItemsInfo.mapNotNull { item ->
+                item.key?.toString()?.takeIf(loadedIds::containsKey)
+            }.distinct()
+        }.distinctUntilChanged().collect(onVisibleProductsChanged)
     }
 
     EfectoPrecargaMiniaturasCatalogo(
