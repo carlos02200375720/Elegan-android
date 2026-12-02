@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -91,11 +93,16 @@ class CatalogoViewModel(
     val pagedFeedProducts: Flow<PagingData<Product>> = if (enablePaging) {
         homePagingRefreshTrigger
             .flatMapLatest {
-                repository.observePersonalizedPagedProducts(
-                    placement = "home",
-                    category = null,
-                    query = null
-                )
+                flow {
+                    emit(PagingData.empty())
+                    emitAll(
+                        repository.observePersonalizedPagedProducts(
+                            placement = "home",
+                            category = null,
+                            query = null
+                        )
+                    )
+                }
             }
             .cachedIn(viewModelScope)
     } else {
@@ -118,11 +125,16 @@ class CatalogoViewModel(
         }
             .distinctUntilChanged()
             .flatMapLatest { (category, query) ->
-                repository.observePersonalizedPagedProducts(
-                    placement = "catalog",
-                    category = category,
-                    query = query
-                )
+                flow {
+                    emit(PagingData.empty())
+                    emitAll(
+                        repository.observePersonalizedPagedProducts(
+                            placement = "catalog",
+                            category = category,
+                            query = query
+                        )
+                    )
+                }
             }
             .cachedIn(viewModelScope)
     } else {
@@ -218,15 +230,9 @@ class CatalogoViewModel(
         }
     }
 
-    fun refreshPersonalizedHomeFeed() {
-        homePagingRefreshTrigger.value += 1L
-        loadHomeRecommendations()
-    }
+    fun refreshPersonalizedHomeFeed() = loadHomeRecommendations()
 
-    fun refreshPersonalizedCatalogFeed() {
-        catalogPagingRefreshTrigger.value += 1L
-        loadCatalogRecommendations(_selectedCategory.value)
-    }
+    fun refreshPersonalizedCatalogFeed() = loadCatalogRecommendations(_selectedCategory.value)
 
     fun refreshAnnouncements() {
         viewModelScope.launch {
@@ -364,6 +370,8 @@ class CatalogoViewModel(
     }
 
     fun loadHomeRecommendations() {
+        _homeRecommendedProducts.value = emptyList()
+        homePagingRefreshTrigger.value += 1L
         val request = ++homeRecommendationRequest
         viewModelScope.launch {
             try {
@@ -433,6 +441,8 @@ class CatalogoViewModel(
     }
 
     fun loadCatalogRecommendations(category: String?) {
+        _catalogRecommendedProducts.value = emptyList()
+        catalogPagingRefreshTrigger.value += 1L
         val request = ++catalogRecommendationRequest
         viewModelScope.launch {
             try {
