@@ -17,6 +17,7 @@ import com.example.data.work.ProgramadorColaEventosAprendizaje
 import com.example.data.local.toDomain
 import com.example.data.local.toEntity
 import com.example.data.model.Product
+import com.example.data.model.productId
 import com.example.data.model.AtribucionRecomendacion
 import com.example.data.model.toProduct
 import com.example.data.remote.ApiAutenticacionMovil
