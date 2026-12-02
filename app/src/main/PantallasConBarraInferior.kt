@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -136,6 +140,22 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
 
         LaunchedEffect(isAuthenticated, sessionUser?.effectiveId) {
             catalogoViewModel.loadHomeRecommendations()
+        }
+
+        val homeLifecycleOwner = LocalLifecycleOwner.current
+        var homeInitialResumeHandled by remember { mutableStateOf(false) }
+        DisposableEffect(homeLifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    if (homeInitialResumeHandled) {
+                        catalogoViewModel.refreshPersonalizedHomeFeed()
+                    } else {
+                        homeInitialResumeHandled = true
+                    }
+                }
+            }
+            homeLifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { homeLifecycleOwner.lifecycle.removeObserver(observer) }
         }
 
         var hasReportedInicioReady by remember { mutableStateOf(false) }
@@ -353,6 +373,22 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
 
         LaunchedEffect(selectedCategory, isAuthenticated) {
             catalogoViewModel.loadCatalogRecommendations(selectedCategory)
+        }
+
+        val catalogLifecycleOwner = LocalLifecycleOwner.current
+        var catalogInitialResumeHandled by remember { mutableStateOf(false) }
+        DisposableEffect(catalogLifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    if (catalogInitialResumeHandled) {
+                        catalogoViewModel.refreshPersonalizedCatalogFeed()
+                    } else {
+                        catalogInitialResumeHandled = true
+                    }
+                }
+            }
+            catalogLifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { catalogLifecycleOwner.lifecycle.removeObserver(observer) }
         }
 
         val totalCartCount = totalCartCountProvider()
