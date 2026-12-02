@@ -94,7 +94,7 @@ class CatalogoViewModel(
         homePagingRefreshTrigger
             .flatMapLatest {
                 flow {
-                    emit(PagingData.empty())
+                    emit(PagingData.empty<Product>())
                     emitAll(
                         repository.observePersonalizedPagedProducts(
                             placement = "home",
