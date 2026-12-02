@@ -218,10 +218,15 @@ fun CatalogoScreen(
         (if (categories.isNotEmpty()) 1 else 0) + 1
     }
 
-    LaunchedEffect(gridState, pagedProducts, onVisibleProductsChanged) {
+    LaunchedEffect(gridState, pagedProducts, fallbackDisplayProducts, onVisibleProductsChanged) {
         val paging = pagedProducts ?: return@LaunchedEffect
         snapshotFlow {
-            val loadedIds = paging.itemSnapshotList.items.associateBy { it.productId() }
+            val visibleSource = if (paging.itemCount > 0) {
+                paging.itemSnapshotList.items
+            } else {
+                fallbackDisplayProducts
+            }
+            val loadedIds = visibleSource.associateBy { it.productId() }
             gridState.layoutInfo.visibleItemsInfo.mapNotNull { item ->
                 item.key?.toString()?.takeIf(loadedIds::containsKey)
             }.distinct()
