@@ -417,7 +417,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                     catalogoViewModel.loadCatalogRecommendations(selectedCategory)
                 },
                 pagedProducts = pagedCatalogProducts,
-                isPagedProductsFresh = isCatalogPagingFreshProvider(),
+                isPagedProductsFresh = true,
                 searchQuery = searchQuery,
                 onSearchQueryChange = catalogoViewModel::setSearchQuery
             )
