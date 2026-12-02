@@ -245,6 +245,8 @@ internal class RepositorioCatalogo(
                     )
                     if (modelVersion != null) {
                         recommendationModelVersions["$placement:$productId"] = modelVersion
+                    } else {
+                        recommendationModelVersions.remove("$placement:$productId")
                     }
                 }
             }
