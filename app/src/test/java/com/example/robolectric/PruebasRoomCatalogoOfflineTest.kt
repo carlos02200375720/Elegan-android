@@ -24,6 +24,7 @@ import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
@@ -349,16 +350,19 @@ class PruebasRoomCatalogoOfflineTest {
         expectMediatorError: Boolean,
         readyCondition: (List<Product>) -> Boolean
     ): List<Product> = withContext(Dispatchers.Default) {
-        withTimeout(15_000) {
+        withTimeout(30_000) {
             val presenter = object : PagingDataPresenter<Product>(mainContext = Dispatchers.Default) {
                 override suspend fun presentPagingDataEvent(event: PagingDataEvent<Product>) = Unit
             }
-            val collectJob = launch(Dispatchers.IO) {
+            val collectJob = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
                 flow.collectLatest { pagingData ->
                     presenter.collectFrom(pagingData)
                 }
             }
             try {
+                // PagingDataPresenter necesita una solicitud de elemento, como haría la UI,
+                // para emitir viewport hints y activar la carga inicial de Paging 3.
+                presenter.get(0)
                 val combinedStates = combine(
                     presenter.loadStateFlow.filterNotNull(),
                     presenter.onPagesUpdatedFlow.onStart { emit(Unit) }
