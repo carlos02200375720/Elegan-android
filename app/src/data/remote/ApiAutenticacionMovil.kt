@@ -304,7 +304,11 @@ internal interface EleganAuthApi {
     ): Map<String, Any?>
 
     @GET("api/movil/messages")
-    suspend fun getMessages(@Header("Authorization") authorization: String): Map<String, Any?>
+    suspend fun getMessages(
+        @Header("Authorization") authorization: String,
+        @Query("limit") limit: Int = 100,
+        @Query("cursor") cursor: String? = null
+    ): Map<String, Any?>
 
     @POST("api/movil/messages")
     suspend fun sendMessage(

@@ -64,14 +64,32 @@ internal class RepositorioMensajesSoporte(private val appContext: Context) {
             tag = "EleganMessages",
             operation = "refreshMessages"
         ) {
-            val response = ApiAutenticacionMovil.service.getMessages("Bearer $token")
-            val remoteMessages = extractMessagesJson(response, optionalUserId(appContext).orEmpty())
+            val allMessages = mutableListOf<SupportMessage>()
+            var cursor: String? = null
+            var pages = 0
+            do {
+                val response = ApiAutenticacionMovil.service.getMessages(
+                    authorization = "Bearer $token",
+                    limit = 100,
+                    cursor = cursor
+                )
+                allMessages.addAll(extractMessagesJson(response, optionalUserId(appContext).orEmpty()))
+                cursor = response["nextCursor"] as? String
+                val hasMore = response["hasMore"] as? Boolean ?: false
+                pages += 1
+                if (!hasMore) break
+                if (cursor.isNullOrBlank() || pages >= 100) {
+                    throw IllegalStateException("No se pudo completar la sincronización del historial de soporte.")
+                }
+            } while (true)
+
+            val uniqueMessages = allMessages.distinctBy { it.id }
             synchronized(this) {
                 messagesList.clear()
-                if (remoteMessages.isEmpty()) {
+                if (uniqueMessages.isEmpty()) {
                     messagesList.add(welcomeMessage())
                 } else {
-                    messagesList.addAll(remoteMessages)
+                    messagesList.addAll(uniqueMessages)
                 }
                 messagesFlow.value = messagesList.toList()
             }
@@ -88,76 +106,33 @@ internal class RepositorioMensajesSoporte(private val appContext: Context) {
         ensureInitialized()
         val clean = text.trim()
         val cleanMedia = mediaUri.trim()
-        require((clean.isNotEmpty() && clean.length <= 4000) || cleanMedia.isNotEmpty())
-        val msgId = UUID.randomUUID().toString()
-        val resolvedType = if (cleanMedia.isNotEmpty()) {
-            if (mediaType.equals("video", ignoreCase = true)) "video" else "image"
-        } else ""
-
+        require((clean.isNotEmpty() && clean.length <= 4000) || cleanMedia.isNotEmpty()) {
+            "Escribe un mensaje o adjunta una imagen o vídeo."
+        }
         val token = activeBackendToken()
-        if (token != null) {
-            if (cleanMedia.isNotBlank() &&
-                !cleanMedia.startsWith("https://", ignoreCase = true)
-            ) {
-                throw IllegalArgumentException(
-                    "El adjunto debe tener una URL segura (HTTPS). Vuelve a seleccionarlo e inténtalo otra vez."
-                )
-            }
-            // POST /api/movil/messages acepta exclusivamente el campo "text".
-            // El modelo Pydantic del backend usa extra="forbid"; enviar alias
-            // adicionales provoca HTTP 422 y el mensaje nunca llega a MongoDB.
-            if (clean.isBlank() || cleanMedia.isNotBlank()) {
-                throw IllegalArgumentException(
-                    "El backend de soporte solo acepta mensajes de texto sin adjuntos por ahora."
-                )
-            }
-            val delivered = safeApiCall(
-                tag = "EleganMessages",
-                operation = "sendSupportMessage",
-                extras = mapOf("hasMedia" to cleanMedia.isNotBlank().toString())
-            ) {
-                val payload = mapOf("text" to clean)
-                val response = ApiAutenticacionMovil.service.sendMessage("Bearer $token", payload)
-                val remoteAfter = extractMessagesJson(response, optionalUserId(appContext).orEmpty())
-                if (remoteAfter.isNotEmpty()) {
-                    synchronized(this) {
-                        messagesList.clear()
-                        messagesList.addAll(remoteAfter)
-                        messagesFlow.value = messagesList.toList()
-                    }
-                    return@safeApiCall true
-                }
-                val refreshed = refreshMessages()
-                refreshed.any { it.text == clean || (cleanMedia.isNotBlank() && it.mediaUrl == cleanMedia) }
-            }.getOrThrow()
-            if (delivered) {
-                return@withContext
-            }
+            ?: throw IllegalStateException("Debes iniciar sesión para contactar con soporte.")
+
+        if (cleanMedia.isNotBlank() &&
+            !cleanMedia.startsWith("https://", ignoreCase = true)
+        ) {
+            throw IllegalArgumentException("El adjunto debe tener una URL HTTPS válida.")
         }
 
-        messagesList.add(
-            SupportMessage(
-                id = msgId,
-                userId = optionalUserId(appContext).orEmpty(),
-                sender = "user",
-                senderName = MobileSession.user(appContext)?.name ?: "Cliente",
-                text = clean,
-                mediaUrl = cleanMedia,
-                mediaType = resolvedType,
-                createdAt = Instant.now().toString()
-            )
+        val payload = mutableMapOf<String, Any?>("text" to clean)
+        if (cleanMedia.isNotBlank()) {
+            payload["mediaUrl"] = cleanMedia
+            payload["mediaType"] = if (mediaType.equals("video", ignoreCase = true)) "video" else "image"
+        }
+
+        val response = ApiAutenticacionMovil.service.sendMessage(
+            authorization = "Bearer $token",
+            request = payload
         )
-        messagesList.add(
-            SupportMessage(
-                id = UUID.randomUUID().toString(),
-                userId = optionalUserId(appContext).orEmpty(),
-                sender = "support",
-                senderName = "Elegan Concierge",
-                text = generarRespuestaSoporte(clean, cleanMedia),
-                createdAt = Instant.now().plusMillis(1).toString()
-            )
-        )
-        messagesFlow.value = messagesList.toList()
+        val messageId = response["id"] as? String
+        val refreshed = refreshMessages()
+        if (messageId != null && refreshed.none { it.id == messageId }) {
+            throw IllegalStateException("El mensaje fue enviado, pero todavía no aparece en el historial. Actualiza la conversación.")
+        }
     }
 
     private fun generarRespuestaSoporte(clean: String, mediaUrl: String): String {
