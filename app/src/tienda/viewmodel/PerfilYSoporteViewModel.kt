@@ -86,9 +86,18 @@ class PerfilYSoporteViewModel(
         }
     }
 
-    fun sendSupportMessage(text: String, mediaUri: String = "", mediaType: String = "") {
-        if (text.isBlank() && mediaUri.isBlank()) return
+    fun sendSupportMessage(
+        text: String,
+        mediaUri: String = "",
+        mediaType: String = "",
+        onResult: (Boolean) -> Unit = {}
+    ) {
+        if (text.isBlank() && mediaUri.isBlank()) {
+            onResult(false)
+            return
+        }
         viewModelScope.launch {
+            var sent = false
             try {
                 var resolvedMediaUrl = mediaUri.trim()
                 if (resolvedMediaUrl.startsWith("http://", ignoreCase = true)) {
@@ -100,18 +109,7 @@ class PerfilYSoporteViewModel(
                 }
                 val isRemoteHttpsUrl = resolvedMediaUrl.startsWith("https://", ignoreCase = true)
                 if (resolvedMediaUrl.isNotBlank() && !isRemoteHttpsUrl) {
-                    try {
-                        resolvedMediaUrl = repository.uploadSupportAttachment(Uri.parse(resolvedMediaUrl))
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (uploadError: Exception) {
-                        MonitorErrores.registrarError(
-                            "EleganSoporte",
-                            "No se pudo subir el adjunto del chat de soporte. El mensaje no será enviado.",
-                            uploadError
-                        )
-                        return@launch
-                    }
+                    resolvedMediaUrl = repository.uploadSupportAttachment(Uri.parse(resolvedMediaUrl))
                 }
                 if (resolvedMediaUrl.isNotBlank() &&
                     !resolvedMediaUrl.startsWith("https://", ignoreCase = true)
@@ -123,10 +121,13 @@ class PerfilYSoporteViewModel(
                     return@launch
                 }
                 repository.sendSupportMessage(text, resolvedMediaUrl, mediaType, viewModelScope)
+                sent = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 MonitorErrores.registrarError("EleganSoporte", "Error al enviar mensaje: ${e.message}", e)
+            } finally {
+                onResult(sent)
             }
         }
     }
