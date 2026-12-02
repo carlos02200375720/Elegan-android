@@ -291,7 +291,7 @@ class PruebasInteraccionInvitadoRegistroTest {
                     messages = emptyList(),
                     isAuthenticated = false,
                     onRequireAuth = { _, _ -> showPopup = true },
-                    onSendMessage = { _, _, _ -> sentMessageDirectly = true }
+                    onSendMessage = { _, _, _, _ -> sentMessageDirectly = true }
                 )
 
                 if (showPopup) {
