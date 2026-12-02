@@ -468,7 +468,8 @@ internal class RepositorioCatalogo(
         require(events.size <= 50) { "El lote de eventos no puede superar 50 elementos." }
         val allowedTypes = setOf(
             "product_impression", "search", "category_view",
-            "recommendation_impression", "recommendation_click", "add_to_cart"
+            "recommendation_impression", "recommendation_click", "add_to_cart",
+            "remove_from_cart"
         )
         require(events.all { event -> (event["eventType"] as? String)?.let(allowedTypes::contains) == true }) {
             "Este canal solo admite eventos analíticos que no estén registrados por operaciones existentes."
