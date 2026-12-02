@@ -255,7 +255,7 @@ class EleganRepository internal constructor(
                 eventType = "remove_from_cart",
                 productId = productId,
                 placement = attribution?.placement,
-                source = "cart",
+                source = if (attribution != null) "recommendation" else "direct",
                 position = attribution?.position,
                 modelVersion = attribution?.modelVersion,
                 recommendationRequestId = attribution?.recommendationRequestId,
