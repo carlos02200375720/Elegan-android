@@ -48,7 +48,7 @@ fun ChatsScreen(
     isAuthenticated: Boolean = true,
     onRequireAuth: (String, () -> Unit) -> Unit = { _, action -> action() },
     onNavigateToCart: () -> Unit = {},
-    onSendMessage: (text: String, mediaUri: String, mediaType: String) -> Unit,
+    onSendMessage: (text: String, mediaUri: String, mediaType: String, onResult: (Boolean) -> Unit) -> Unit,
     onBack: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
@@ -58,6 +58,7 @@ fun ChatsScreen(
     var inputText by remember { mutableStateOf("") }
     var pendingMediaUri by remember { mutableStateOf<Uri?>(null) }
     var pendingMediaType by remember { mutableStateOf("") }
+    var sendingMessage by remember { mutableStateOf(false) }
     val reversedMessages = remember(messages) { messages.asReversed() }
     val listState = rememberLazyListState()
     val density = LocalDensity.current
@@ -125,13 +126,20 @@ fun ChatsScreen(
                         val textToSend = inputText
                         val mediaTypeToSend = pendingMediaType
                         val dispatchMessage = {
-                            onSendMessage(textToSend, media, mediaTypeToSend)
-                            inputText = ""
-                            pendingMediaUri = null
-                            pendingMediaType = ""
-                            coroutineScope.launch {
-                                if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
-                                    listState.animateScrollToItem(0)
+                            if (!sendingMessage) {
+                                sendingMessage = true
+                                onSendMessage(textToSend, media, mediaTypeToSend) { success ->
+                                    sendingMessage = false
+                                    if (success) {
+                                        inputText = ""
+                                        pendingMediaUri = null
+                                        pendingMediaType = ""
+                                        coroutineScope.launch {
+                                            if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+                                                listState.animateScrollToItem(0)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
