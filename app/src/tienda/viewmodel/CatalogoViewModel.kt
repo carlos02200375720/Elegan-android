@@ -90,10 +90,10 @@ class CatalogoViewModel(
     val pagedFeedProducts: Flow<PagingData<Product>> = if (enablePaging) {
         pagingRefreshTrigger
             .flatMapLatest {
-                repository.observePagedProducts(
+                repository.observePersonalizedPagedProducts(
+                    placement = "home",
                     category = null,
-                    query = null,
-                    inStockOnly = true
+                    query = null
                 )
             }
             .cachedIn(viewModelScope)
@@ -117,10 +117,10 @@ class CatalogoViewModel(
         }
             .distinctUntilChanged()
             .flatMapLatest { (category, query) ->
-                repository.observePagedProducts(
+                repository.observePersonalizedPagedProducts(
+                    placement = "catalog",
                     category = category,
-                    query = query,
-                    inStockOnly = true
+                    query = query
                 )
             }
             .cachedIn(viewModelScope)
