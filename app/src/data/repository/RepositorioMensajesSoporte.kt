@@ -7,7 +7,6 @@ import com.example.data.model.resolveBackendMediaUrl
 import com.example.data.remote.ApiAutenticacionMovil
 import com.example.data.remote.EleganAuthApi
 import com.example.data.remote.MobileSession
-import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
@@ -130,7 +129,7 @@ internal class RepositorioMensajesSoporte(
             payload["mediaType"] = if (mediaType.equals("video", ignoreCase = true)) "video" else "image"
         }
 
-        val response = apiProvider().sendMessage(
+        apiProvider().sendMessage(
             authorization = "Bearer $token",
             request = payload
         )
