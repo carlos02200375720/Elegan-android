@@ -30,6 +30,7 @@ object RealtimeEvents {
     @Volatile private var activeSocket: WebSocket? = null
     @Volatile private var authenticatedConnection = false
     @Volatile private var appInForeground = false
+    @Volatile private var hasConnectedBefore = false
 
     @Synchronized
     fun start(token: String?) {
@@ -37,6 +38,7 @@ object RealtimeEvents {
         connectionJob?.cancel()
         authenticatedConnection = false
         activeSocket = null
+        hasConnectedBefore = false
         connectionJob = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             val retryDelayMs = AtomicLong(1000L)
             val base = BuildConfig.ELEGAN_API_BASE_URL.trimEnd('/')
@@ -63,33 +65,10 @@ object RealtimeEvents {
                                         authenticatedConnection = true
                                         retryDelayMs.set(1000L)
                                         enviarEstadoPresencia()
+                                        if (hasConnectedBefore) emitirResincronizacionCompleta()
+                                        hasConnectedBefore = true
                                     }
-                                    "resync_required" -> {
-                                        // El Change Stream se recuperó. Recarga las áreas
-                                        // afectadas para cubrir los eventos perdidos.
-                                        listOf(
-                                            "products",
-                                            "store_categories",
-                                            "announcements",
-                                            "legal_documents",
-                                            "orders",
-                                            "cart",
-                                            "supportMessages",
-                                            "comments",
-                                            "likes",
-                                            "guardadas",
-                                            "publication_shares",
-                                            "coupons",
-                                            "bank_accounts",
-                                            "cash_on_delivery",
-                                            "blocked_users",
-                                            "usuarios"
-                                        ).forEach { collection ->
-                                            mutableEvents.tryEmit(
-                                                RealtimeEvent(collection, "resync")
-                                            )
-                                        }
-                                    }
+                                    "resync_required" -> emitirResincronizacionCompleta()
                                     "data_changed" -> {
                                         mutableEvents.tryEmit(
                                             RealtimeEvent(
@@ -140,6 +119,29 @@ object RealtimeEvents {
                     retryDelayMs.updateAndGet { current -> (current * 2L).coerceAtMost(30000L) }
                 }
             }
+        }
+    }
+
+    private fun emitirResincronizacionCompleta() {
+        listOf(
+            "products",
+            "store_categories",
+            "announcements",
+            "legal_documents",
+            "orders",
+            "cart",
+            "supportMessages",
+            "comments",
+            "likes",
+            "guardadas",
+            "publication_shares",
+            "coupons",
+            "bank_accounts",
+            "cash_on_delivery",
+            "blocked_users",
+            "usuarios"
+        ).forEach { collection ->
+            mutableEvents.tryEmit(RealtimeEvent(collection, "resync"))
         }
     }
 
