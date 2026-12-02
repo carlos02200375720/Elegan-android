@@ -4,13 +4,14 @@ import android.content.Context
 import android.graphics.Matrix
 import android.view.TextureView
 import androidx.media3.database.StandaloneDatabaseProvider
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import coil.request.ImageRequest
 import com.example.data.media.ConfiguracionCacheImagenesCoil
+import com.example.data.remote.ClienteHttpElegan
 import java.io.File
 
 private object CacheMultimediaVideo {
@@ -49,10 +50,8 @@ private object CacheMultimediaVideo {
 }
 
 internal fun crearMediaSourceConCacheVideo(context: Context): DefaultMediaSourceFactory {
-    val servidor = DefaultHttpDataSource.Factory()
-        .setAllowCrossProtocolRedirects(false)
-        .setConnectTimeoutMs(15_000)
-        .setReadTimeoutMs(30_000)
+    // AuthInterceptor adjunta Bearer solo al host oficial HTTPS de Elegan y nunca a CDNs externos.
+    val servidor = OkHttpDataSource.Factory(ClienteHttpElegan.mediaClient)
 
     val fuente = CacheDataSource.Factory()
         .setCache(CacheMultimediaVideo.obtener(context))
