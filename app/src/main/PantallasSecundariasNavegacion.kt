@@ -125,7 +125,6 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
             } else {
                 selectedProduct
                     ?: cartItems.lastOrNull()?.let { item -> products.find { it.productId() == item.productId } }
-                    ?: products.firstOrNull()
             }
         }
 
