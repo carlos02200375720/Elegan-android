@@ -1,11 +1,11 @@
 package com.example.data.repository
 
 import android.content.Context
-import android.os.Build
 import com.example.data.error.safeApiCall
 import com.example.data.model.SupportMessage
 import com.example.data.model.resolveBackendMediaUrl
 import com.example.data.remote.ApiAutenticacionMovil
+import com.example.data.remote.EleganAuthApi
 import com.example.data.remote.MobileSession
 import java.time.Instant
 import java.util.UUID
@@ -17,7 +17,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 
-internal class RepositorioMensajesSoporte(private val appContext: Context) {
+internal class RepositorioMensajesSoporte(
+    private val appContext: Context,
+    private val apiProvider: () -> EleganAuthApi = { ApiAutenticacionMovil.service }
+) {
 
     private val messagesList = CopyOnWriteArrayList<SupportMessage>()
     private val messagesFlow = MutableStateFlow<List<SupportMessage>>(emptyList())
@@ -26,7 +29,6 @@ internal class RepositorioMensajesSoporte(private val appContext: Context) {
     private var initialized = false
 
     private fun activeBackendToken(): String? {
-        if ("robolectric".equals(Build.FINGERPRINT, ignoreCase = true)) return null
         return MobileSession.token(appContext)?.takeIf {
             it.isNotBlank() && !it.startsWith("local_session_")
         }
@@ -68,7 +70,7 @@ internal class RepositorioMensajesSoporte(private val appContext: Context) {
             var cursor: String? = null
             var pages = 0
             do {
-                val response = ApiAutenticacionMovil.service.getMessages(
+                val response = apiProvider().getMessages(
                     authorization = "Bearer $token",
                     limit = 100,
                     cursor = cursor
@@ -94,7 +96,7 @@ internal class RepositorioMensajesSoporte(private val appContext: Context) {
                 messagesFlow.value = messagesList.toList()
             }
             messagesList.toList()
-        }.getOrElse { messagesList.toList() }
+        }.getOrThrow()
     }
 
     suspend fun sendSupportMessage(
@@ -118,21 +120,23 @@ internal class RepositorioMensajesSoporte(private val appContext: Context) {
             throw IllegalArgumentException("El adjunto debe tener una URL HTTPS válida.")
         }
 
-        val payload = mutableMapOf<String, Any?>("text" to clean)
+        val clientMessageId = UUID.randomUUID().toString()
+        val payload = mutableMapOf<String, Any?>(
+            "text" to clean,
+            "clientMessageId" to clientMessageId
+        )
         if (cleanMedia.isNotBlank()) {
             payload["mediaUrl"] = cleanMedia
             payload["mediaType"] = if (mediaType.equals("video", ignoreCase = true)) "video" else "image"
         }
 
-        val response = ApiAutenticacionMovil.service.sendMessage(
+        val response = apiProvider().sendMessage(
             authorization = "Bearer $token",
             request = payload
         )
-        val messageId = response["id"] as? String
-        val refreshed = refreshMessages()
-        if (messageId != null && refreshed.none { it.id == messageId }) {
-            throw IllegalStateException("El mensaje fue enviado, pero todavía no aparece en el historial. Actualiza la conversación.")
-        }
+        // El HTTP 201 confirma la persistencia. La recarga es auxiliar: un fallo
+        // posterior de lectura no debe convertir un envío confirmado en un falso error.
+        runCatching { refreshMessages() }
     }
 
     private fun generarRespuestaSoporte(clean: String, mediaUrl: String): String {
