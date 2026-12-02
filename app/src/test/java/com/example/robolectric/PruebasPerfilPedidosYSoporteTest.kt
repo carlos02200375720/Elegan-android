@@ -9,6 +9,7 @@ import com.example.data.repository.EleganRepository
 import com.example.data.repository.RepositorioCarrito
 import com.example.data.repository.RepositorioMedia
 import com.example.data.repository.RepositorioPedidos
+import com.example.data.repository.RepositorioMensajesSoporte
 import com.example.data.repository.extractCapturedOrderIdJson
 import com.example.data.repository.extractCartItemsJson
 import com.example.data.repository.extractMessagesJson
@@ -166,36 +167,48 @@ class PruebasPerfilPedidosYSoporteTest {
     }
 
     @Test
-    fun `test support chat sends image and video messages in memory`() {
-        runBlocking {
-            val context = obtenerContextoPrueba()
-            reiniciarSesionClienteDemo(context)
+    fun `support chat sends attachments through the authenticated backend and refreshes confirmed messages`() = runBlocking {
+        val context = obtenerContextoPrueba()
+        reiniciarSesionClienteDemo(context)
+        val serverMessages = mutableListOf<Map<String, Any?>>()
+        val fakeApi = object : BaseFakeEleganAuthApi() {
+            override suspend fun sendMessage(authorization: String, request: Map<String, Any?>): Map<String, Any?> {
+                val clientId = request["clientMessageId"] as String
+                val existing = serverMessages.firstOrNull { it["clientMessageId"] == clientId }
+                if (existing != null) return mapOf("id" to existing["id"], "duplicate" to true)
+                val message = mapOf(
+                    "id" to ("server-" + (serverMessages.size + 1)),
+                    "userId" to "user-demo-001",
+                    "sender" to "user",
+                    "text" to request["text"],
+                    "mediaUrl" to request["mediaUrl"],
+                    "mediaType" to request["mediaType"],
+                    "clientMessageId" to clientId,
+                    "createdAt" to "2026-12-02T00:00:00Z"
+                )
+                serverMessages.add(message)
+                return mapOf("id" to message["id"], "duplicate" to false)
+            }
 
-            val repo = EleganRepository(context)
-            repo.sendSupportMessage(
-                text = "Adjunto foto del producto",
-                mediaUri = "https://cdn.example.com/camisa.jpg",
-                mediaType = "image",
-                scope = this
+            override suspend fun getMessages(authorization: String, limit: Int, cursor: String?): Map<String, Any?> = mapOf(
+                "items" to serverMessages.toList(), "hasMore" to false, "nextCursor" to null
             )
-            repo.sendSupportMessage(
-                text = "",
-                mediaUri = "https://cdn.example.com/demo_video.mp4",
-                mediaType = "video",
-                scope = this
-            )
-
-            val msgs = repo.observeMessages().first()
-            val imgMsg = msgs.first { it.mediaType == "image" }
-            val vidMsg = msgs.first { it.mediaType == "video" }
-            assertEquals("user", imgMsg.sender)
-            assertEquals("https://cdn.example.com/camisa.jpg", imgMsg.mediaUrl)
-            assertEquals("Adjunto foto del producto", imgMsg.text)
-            assertEquals("user", vidMsg.sender)
-            assertEquals("https://cdn.example.com/demo_video.mp4", vidMsg.mediaUrl)
-
-            MobileSession.clear(context)
         }
+        val repo = RepositorioMensajesSoporte(context) { fakeApi }
+        repo.sendSupportMessage("Adjunto foto del producto", "https://cdn.example.com/camisa.jpg", "image", this)
+        repo.sendSupportMessage("", "https://cdn.example.com/demo_video.mp4", "video", this)
+
+        val msgs = repo.observeMessages().first()
+        val imgMsg = msgs.first { it.mediaType == "image" }
+        val vidMsg = msgs.first { it.mediaType == "video" }
+        assertEquals(2, serverMessages.size)
+        assertEquals("user", imgMsg.sender)
+        assertEquals("https://cdn.example.com/camisa.jpg", imgMsg.mediaUrl)
+        assertEquals("Adjunto foto del producto", imgMsg.text)
+        assertEquals("user", vidMsg.sender)
+        assertEquals("https://cdn.example.com/demo_video.mp4", vidMsg.mediaUrl)
+        assertTrue(serverMessages.all { !((it["clientMessageId"] as? String).isNullOrBlank()) })
+        MobileSession.clear(context)
     }
 
     @Test
