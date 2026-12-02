@@ -30,6 +30,7 @@ class PerfilYSoporteViewModel(
     private val _sessionUser = MutableStateFlow<AuthUser?>(repository.currentSessionUser())
     private var pendingSupportMessageFingerprint: String? = null
     private var pendingSupportMessageId: String? = null
+    private var pendingSupportUploadedMediaUrl: String? = null
     val sessionUser: StateFlow<AuthUser?> = _sessionUser.asStateFlow()
 
     val messages: StateFlow<List<SupportMessage>> = repository.observeMessages()
@@ -103,6 +104,7 @@ class PerfilYSoporteViewModel(
         if (pendingSupportMessageFingerprint != fingerprint || pendingSupportMessageId == null) {
             pendingSupportMessageFingerprint = fingerprint
             pendingSupportMessageId = UUID.randomUUID().toString()
+            pendingSupportUploadedMediaUrl = null
         }
         val clientMessageId = pendingSupportMessageId.orEmpty()
         viewModelScope.launch {
@@ -119,7 +121,10 @@ class PerfilYSoporteViewModel(
                 val isRemoteHttpsUrl = resolvedMediaUrl.startsWith("https://", ignoreCase = true)
                 val isPrivateSupportPath = resolvedMediaUrl.startsWith("/api/movil/messages/media/support/")
                 if (resolvedMediaUrl.isNotBlank() && !isRemoteHttpsUrl && !isPrivateSupportPath) {
-                    resolvedMediaUrl = repository.uploadSupportAttachment(Uri.parse(resolvedMediaUrl))
+                    resolvedMediaUrl = pendingSupportUploadedMediaUrl
+                        ?: repository.uploadSupportAttachment(Uri.parse(resolvedMediaUrl)).also {
+                            pendingSupportUploadedMediaUrl = it
+                        }
                 }
                 if (resolvedMediaUrl.isNotBlank() &&
                     !resolvedMediaUrl.startsWith("https://", ignoreCase = true) &&
@@ -137,6 +142,7 @@ class PerfilYSoporteViewModel(
                 sent = true
                 pendingSupportMessageFingerprint = null
                 pendingSupportMessageId = null
+                pendingSupportUploadedMediaUrl = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
