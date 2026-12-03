@@ -78,6 +78,29 @@ class ModelosInmutablesBloqueDosTest {
     }
 
     @Test
+    fun `legacy products without stock remain visible but zero stock products are hidden`() {
+        val legacy = mapOf("id" to "legacy", "name" to "Producto anterior").toProduct()
+        val available = mapOf("id" to "available", "name" to "Producto disponible", "stock" to 8).toProduct()
+        val unavailable = mapOf("id" to "unavailable", "name" to "Agotado", "stock" to 0).toProduct()
+
+        assertTrue(legacy.inStock)
+        assertTrue(available.inStock)
+        assertFalse(unavailable.inStock)
+    }
+
+    @Test
+    fun `explicit inStock value takes precedence over numeric stock`() {
+        val product = mapOf(
+            "id" to "explicit",
+            "name" to "Producto",
+            "stock" to 0,
+            "inStock" to true
+        ).toProduct()
+
+        assertTrue(product.inStock)
+    }
+
+    @Test
     fun `partial product payload leaves omitted counters null and preserves existing stats`() = runBlocking {
         val statsRepo = RepositorioEstadisticasPublicaciones()
         statsRepo.updateLikesCount("prod_partial", 25L)
