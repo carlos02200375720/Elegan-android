@@ -35,6 +35,10 @@ internal class RepositorioPedidos(
     private val ordersList = CopyOnWriteArrayList<Order>()
     private val ordersFlow = MutableStateFlow<List<Order>>(emptyList())
     private val ordersApiErrorFlow = MutableStateFlow<ErrorApi?>(null)
+    private var ordersNextCursor: String? = null
+    private var ordersHasMore = false
+
+    fun hasMoreOrders(): Boolean = ordersHasMore
 
     private fun activeBackendToken(): String? {
         if (tokenProvider != null) {
@@ -60,8 +64,10 @@ internal class RepositorioPedidos(
             tag = "EleganOrders",
             operation = "refreshOrders"
         ) {
-            val response = apiProvider().getOrders("Bearer $token")
+            val response = apiProvider().getOrders("Bearer $token", limit = 50, cursor = null)
             val remoteOrders = extractOrdersJson(response, optionalUserId(appContext).orEmpty())
+            ordersNextCursor = response["nextCursor"] as? String
+            ordersHasMore = response["hasMore"] as? Boolean ?: false
             ordersList.clear()
             ordersList.addAll(remoteOrders)
             ordersFlow.value = ordersList.toList()
@@ -77,6 +83,23 @@ internal class RepositorioPedidos(
 
     suspend fun refreshOrders(): List<Order> =
         refreshOrdersResult().getOrElse { ordersList.toList() }
+
+    suspend fun loadOlderOrders(): List<Order> = withContext(Dispatchers.IO) {
+        val token = activeBackendToken() ?: return@withContext ordersList.toList()
+        val cursor = ordersNextCursor ?: return@withContext ordersList.toList()
+        if (!ordersHasMore) return@withContext ordersList.toList()
+
+        val response = apiProvider().getOrders("Bearer $token", limit = 50, cursor = cursor)
+        val olderOrders = extractOrdersJson(response, optionalUserId(appContext).orEmpty())
+        val merged = (ordersList.toList() + olderOrders).distinctBy { it.id }
+        ordersList.clear()
+        ordersList.addAll(merged)
+        ordersNextCursor = response["nextCursor"] as? String
+        ordersHasMore = response["hasMore"] as? Boolean ?: false
+        ordersFlow.value = merged
+        ordersApiErrorFlow.value = null
+        merged
+    }
 
     suspend fun validateCoupon(code: String, selectedCartItemIds: List<String>): Map<String, Any?> = withContext(Dispatchers.IO) {
         val token = activeBackendToken()
@@ -183,6 +206,8 @@ internal class RepositorioPedidos(
         ordersList.clear()
         ordersFlow.value = emptyList()
         ordersApiErrorFlow.value = null
+        ordersNextCursor = null
+        ordersHasMore = false
     }
 }
 
