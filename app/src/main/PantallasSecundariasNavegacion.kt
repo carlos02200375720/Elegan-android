@@ -466,6 +466,8 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
 
     composable<RutaApp.Chats> {
         val messages by perfilYSoporteViewModel.messages.collectAsStateWithLifecycle()
+        val hasOlderMessages by perfilYSoporteViewModel.hasOlderMessages.collectAsStateWithLifecycle()
+        val isLoadingOlderMessages by perfilYSoporteViewModel.isLoadingOlderMessages.collectAsStateWithLifecycle()
         val cartItems by carritoYPedidosViewModel.cartItems.collectAsStateWithLifecycle()
 
         LaunchedEffect(Unit) {
@@ -480,6 +482,9 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
         ) {
             ChatsScreen(
                 messages = messages,
+                hasOlderMessages = hasOlderMessages,
+                isLoadingOlderMessages = isLoadingOlderMessages,
+                onLoadOlderMessages = { perfilYSoporteViewModel.loadOlderMessages() },
                 cartItemCount = cartItems.sumOf { it.quantity },
                 isAuthenticated = isAuthenticated,
                 onRequireAuth = onRequireAuth,
