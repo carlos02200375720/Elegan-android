@@ -28,6 +28,14 @@ internal class RepositorioMensajesSoporte(
     @Volatile
     private var initialized = false
 
+    @Volatile
+    private var nextMessagesCursor: String? = null
+
+    @Volatile
+    private var hasMoreMessages = false
+
+    fun hasOlderMessages(): Boolean = hasMoreMessages
+
     private fun activeBackendToken(): String? {
         return MobileSession.token(appContext)?.takeIf {
             it.isNotBlank() && !it.startsWith("local_session_")
@@ -61,37 +69,71 @@ internal class RepositorioMensajesSoporte(
 
     suspend fun refreshMessages(): List<SupportMessage> {
         ensureInitialized()
-        val token = activeBackendToken() ?: return messagesList.toList()
+        val token = activeBackendToken() ?: run {
+            nextMessagesCursor = null
+            hasMoreMessages = false
+            return messagesList.toList()
+        }
         return safeApiCall(
             tag = "EleganMessages",
             operation = "refreshMessages"
         ) {
-            val allMessages = mutableListOf<SupportMessage>()
-            var cursor: String? = null
-            var pages = 0
-            do {
-                val response = apiProvider().getMessages(
-                    authorization = "Bearer $token",
-                    limit = 100,
-                    cursor = cursor
-                )
-                allMessages.addAll(extractMessagesJson(response, optionalUserId(appContext).orEmpty()))
-                cursor = response["nextCursor"] as? String
-                val hasMore = response["hasMore"] as? Boolean ?: false
-                pages += 1
-                if (!hasMore) break
-                if (cursor.isNullOrBlank() || pages >= 100) {
-                    throw IllegalStateException("No se pudo completar la sincronización del historial de soporte.")
-                }
-            } while (true)
+            val response = apiProvider().getMessages(
+                authorization = "Bearer $token",
+                limit = 100,
+                cursor = null
+            )
+            val recentMessages = extractMessagesJson(
+                response,
+                optionalUserId(appContext).orEmpty()
+            ).distinctBy { it.id }
+            nextMessagesCursor = response["nextCursor"] as? String
+            hasMoreMessages = response["hasMore"] as? Boolean ?: false
 
-            val uniqueMessages = allMessages.distinctBy { it.id }
             synchronized(this) {
                 messagesList.clear()
-                if (uniqueMessages.isEmpty()) {
+                if (recentMessages.isEmpty()) {
                     messagesList.add(welcomeMessage())
                 } else {
-                    messagesList.addAll(uniqueMessages)
+                    messagesList.addAll(recentMessages)
+                }
+                messagesFlow.value = messagesList.toList()
+            }
+            messagesList.toList()
+        }.getOrThrow()
+    }
+
+    suspend fun loadOlderMessages(): List<SupportMessage> {
+        val token = activeBackendToken() ?: return messagesList.toList()
+        val cursor = nextMessagesCursor?.takeIf { it.isNotBlank() }
+            ?: return messagesList.toList()
+        return safeApiCall(
+            tag = "EleganMessages",
+            operation = "loadOlderMessages"
+        ) {
+            val response = apiProvider().getMessages(
+                authorization = "Bearer $token",
+                limit = 100,
+                cursor = cursor
+            )
+            val olderMessages = extractMessagesJson(
+                response,
+                optionalUserId(appContext).orEmpty()
+            )
+            val merged = (olderMessages + messagesList.filter { it.id != "welcome" })
+                .distinctBy { it.id }
+                .sortedWith(
+                    compareBy<SupportMessage> { it.createdAt.orEmpty() }
+                        .thenBy { it.id }
+                )
+            nextMessagesCursor = response["nextCursor"] as? String
+            hasMoreMessages = response["hasMore"] as? Boolean ?: false
+            synchronized(this) {
+                messagesList.clear()
+                if (merged.isEmpty()) {
+                    messagesList.add(welcomeMessage())
+                } else {
+                    messagesList.addAll(merged)
                 }
                 messagesFlow.value = messagesList.toList()
             }
@@ -168,6 +210,8 @@ internal class RepositorioMensajesSoporte(
     fun clearUserData() {
         messagesList.clear()
         messagesFlow.value = emptyList()
+        nextMessagesCursor = null
+        hasMoreMessages = false
         initialized = false
     }
 }
