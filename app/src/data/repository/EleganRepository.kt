@@ -360,6 +360,10 @@ class EleganRepository internal constructor(
 
     suspend fun refreshMessages(): List<SupportMessage> = mensajesRepo.refreshMessages()
 
+    suspend fun loadOlderMessages(): List<SupportMessage> = mensajesRepo.loadOlderMessages()
+
+    fun hasOlderMessages(): Boolean = mensajesRepo.hasOlderMessages()
+
     suspend fun sendSupportMessage(
         text: String,
         mediaUri: String = "",
