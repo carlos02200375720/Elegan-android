@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +46,9 @@ val supportQuestionsSuggestions = listOf(
 @Composable
 fun ChatsScreen(
     messages: List<SupportMessage>,
+    hasOlderMessages: Boolean = false,
+    isLoadingOlderMessages: Boolean = false,
+    onLoadOlderMessages: () -> Unit = {},
     cartItemCount: Long = 0L,
     isAuthenticated: Boolean = true,
     onRequireAuth: (String, () -> Unit) -> Unit = { _, action -> action() },
@@ -187,6 +192,23 @@ fun ChatsScreen(
                         isCompact = isCompact,
                         maxBubbleWidth = maxBubbleWidth
                     )
+                }
+                if (hasOlderMessages || isLoadingOlderMessages) {
+                    item(key = "load_older_support_messages") {
+                        TextButton(
+                            onClick = onLoadOlderMessages,
+                            enabled = !isLoadingOlderMessages,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                if (isLoadingOlderMessages) {
+                                    "Cargando mensajes anteriores..."
+                                } else {
+                                    "Cargar mensajes anteriores"
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
