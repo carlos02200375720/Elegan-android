@@ -221,6 +221,7 @@ internal class RepositorioCatalogo(
             ?: throw IllegalStateException("No hay un identificador de visitante para personalizar el catálogo.")
         val response = apiProvider().personalizedProductsPage(
             authorization = token?.let { "Bearer $it" },
+            placement = placement,
             page = page,
             limit = limit,
             category = category,
