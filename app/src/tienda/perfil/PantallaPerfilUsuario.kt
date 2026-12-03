@@ -45,6 +45,9 @@ import kotlinx.coroutines.launch
 fun PerfilScreen(
     userProfile: UserProfile?,
     orders: List<Order>,
+    hasMoreOrders: Boolean = false,
+    isLoadingOlderOrders: Boolean = false,
+    onLoadOlderOrders: () -> Unit = {},
     savedProducts: List<Product> = emptyList(),
     catalogProducts: List<Product> = emptyList(),
     cartItemCount: Long = 0L,
@@ -216,7 +219,10 @@ fun PerfilScreen(
                                     )
                                     "orders" -> SeccionPedidosPerfil(
                                         orders = orders,
-                                        catalogProducts = catalogProducts
+                                        catalogProducts = catalogProducts,
+                                        hasMoreOrders = hasMoreOrders,
+                                        isLoadingOlderOrders = isLoadingOlderOrders,
+                                        onLoadOlderOrders = onLoadOlderOrders
                                     )
                                 }
                             }
