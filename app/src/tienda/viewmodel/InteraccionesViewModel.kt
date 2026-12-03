@@ -48,13 +48,11 @@ class InteraccionesViewModel(
         }
         .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptySet())
 
-    val savedProducts: StateFlow<List<Product>> = combine(
-        observedProducts,
-        savedProductIds
-    ) { allProducts, savedIds ->
-        if (savedIds.isEmpty()) emptyList() else allProducts.filter { it.productId() in savedIds }
-    }
-        .flowOn(computationDispatcher)
+    val savedProducts: StateFlow<List<Product>> = repository.observeSavedProducts()
+        .catch { error ->
+            MonitorErrores.registrarError("EleganInteracciones", "No se pudieron cargar los detalles de las publicaciones guardadas.", error)
+            emit(emptyList())
+        }
         .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
 
     val likedPublicationIds: StateFlow<Set<String>> = repository.observeLikedPublicationIds()
