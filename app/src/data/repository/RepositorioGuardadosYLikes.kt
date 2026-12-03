@@ -11,6 +11,7 @@ import com.example.data.local.PendingVisitorShareDao
 import com.example.data.local.PendingVisitorShareEntity
 import com.example.data.model.Product
 import com.example.data.model.toProduct
+import com.example.data.model.productId
 import com.example.data.model.PublicationStats
 import com.example.data.observability.MonitorErrores
 import com.example.data.remote.ApiAutenticacionMovil
