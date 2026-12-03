@@ -183,7 +183,7 @@ class PruebasResultWrapperErroresTest {
             override suspend fun announcements(): Map<String, Any?> = throw IOException("Offline")
             override suspend fun getCart(authorization: String): Map<String, Any?> =
                 throw httpError(401, """{"detail":"UNAUTHORIZED"}""")
-            override suspend fun getOrders(authorization: String): Map<String, Any?> =
+            override suspend fun getOrders(authorization: String, limit: Int, cursor: String?): Map<String, Any?> =
                 throw SocketTimeoutException("Timeout orders")
         }
         val anunciosRepo = RepositorioAnuncios(apiProvider = { offlineApi })
