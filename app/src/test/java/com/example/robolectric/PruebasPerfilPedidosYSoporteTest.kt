@@ -412,7 +412,7 @@ class PruebasPerfilPedidosYSoporteTest {
                 limit: Int,
                 cursor: String?
             ): Map<String, Any?> {
-                assertEquals("Bearer cliente_backend_token", authorization)
+                assertEquals("Bearer backend_test_token", authorization)
                 assertEquals(100, limit)
                 requestedCursors.add(cursor)
                 return if (cursor == null) {
