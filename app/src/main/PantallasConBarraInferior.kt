@@ -470,6 +470,10 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
         val totalCartCount = totalCartCountProvider()
 
         LaunchedEffect(Unit) {
+            // Actualiza los datos privados al entrar al perfil para no mostrar
+            // información antigua después de cambios realizados en otro dispositivo.
+            perfilYSoporteViewModel.refreshUserProfile()
+            interaccionesViewModel.refreshInteractions()
             carritoYPedidosViewModel.refreshOrders()
         }
 
