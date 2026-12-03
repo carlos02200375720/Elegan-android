@@ -64,6 +64,7 @@ fun MainApp(
 
     LaunchedEffect(Unit) {
         val cachedUser = MobileSession.userAsync(context)
+        val preferenciasUsuario = AlmacenPreferenciasUsuario.leerPreferencias(context)
         val pendingLock = AlmacenBloqueoTransferencia.tieneBloqueoActivoAsync(context)
         val userHasTransferLock = if (cachedUser != null) {
             AlmacenBloqueoTransferencia.cargarAsync(context, cachedUser.id) != null
@@ -73,6 +74,9 @@ fun MainApp(
 
         hasPendingTransferLock = pendingLock
         if (cachedUser == null) {
+            // El modo invitado también es una sesión de navegación persistente:
+            // restaurarlo evita enviar al login a quien ya había elegido continuar como invitado.
+            isGuest = preferenciasUsuario.isGuestMode
             isSessionReady = true
         } else {
             if (userHasTransferLock) {
