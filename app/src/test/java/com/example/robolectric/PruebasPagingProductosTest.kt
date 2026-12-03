@@ -199,6 +199,7 @@ class PruebasPagingProductosTest {
 
             override suspend fun personalizedProductsPage(
                 authorization: String?,
+                placement: String,
                 page: Int,
                 limit: Int,
                 category: String?,
