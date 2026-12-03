@@ -463,6 +463,8 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
     composable<RutaApp.Perfil> {
         val products by catalogoViewModel.products.collectAsStateWithLifecycle()
         val orders by carritoYPedidosViewModel.orders.collectAsStateWithLifecycle()
+        val hasMoreOrders by carritoYPedidosViewModel.hasMoreOrders.collectAsStateWithLifecycle()
+        val isLoadingOlderOrders by carritoYPedidosViewModel.isLoadingOlderOrders.collectAsStateWithLifecycle()
         val userProfile by perfilYSoporteViewModel.userProfile.collectAsStateWithLifecycle()
         val sessionUser by perfilYSoporteViewModel.sessionUser.collectAsStateWithLifecycle()
         val savedProducts by interaccionesViewModel.savedProducts.collectAsStateWithLifecycle()
@@ -490,6 +492,9 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
             PerfilScreen(
                 userProfile = userProfile,
                 orders = orders,
+                hasMoreOrders = hasMoreOrders,
+                isLoadingOlderOrders = isLoadingOlderOrders,
+                onLoadOlderOrders = carritoYPedidosViewModel::loadOlderOrders,
                 savedProducts = savedProducts,
                 catalogProducts = products,
                 cartItemCount = totalCartCount,
