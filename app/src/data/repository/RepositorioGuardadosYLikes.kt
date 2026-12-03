@@ -10,6 +10,7 @@ import com.example.data.local.EleganDatabase
 import com.example.data.local.PendingVisitorShareDao
 import com.example.data.local.PendingVisitorShareEntity
 import com.example.data.model.Product
+import com.example.data.model.toProduct
 import com.example.data.model.PublicationStats
 import com.example.data.observability.MonitorErrores
 import com.example.data.remote.ApiAutenticacionMovil
@@ -41,6 +42,7 @@ internal class RepositorioGuardadosYLikes(
 ) {
     private val savedProductIds = ConcurrentHashMap.newKeySet<String>()
     private val savedFlow = MutableStateFlow<Set<String>>(emptySet())
+    private val savedProductsFlow = MutableStateFlow<List<Product>>(emptyList())
     private val likedPublicationIds = ConcurrentHashMap.newKeySet<String>()
     private val likedFlow = MutableStateFlow<Set<String>>(emptySet())
     private val likeMutexes = ConcurrentHashMap<String, Mutex>()
@@ -171,6 +173,8 @@ internal class RepositorioGuardadosYLikes(
 
     fun observeSavedProductIds(): Flow<Set<String>> = savedFlow.asStateFlow()
 
+    fun observeSavedProducts(): Flow<List<Product>> = savedProductsFlow.asStateFlow()
+
     fun observeLikedPublicationIds(): Flow<Set<String>> = likedFlow.asStateFlow()
 
     fun observePublicationStats(): Flow<Map<String, PublicationStats>> = statsRepo.statsFlow
@@ -185,9 +189,14 @@ internal class RepositorioGuardadosYLikes(
         try {
             val response = apiProvider().getSaved("Bearer $token")
             val remoteIds = extractSavedProductIdsJson(response)
+            val remoteProducts = (response["items"] as? List<*>)
+                ?.mapNotNull { (it as? Map<*, *>)?.toProduct() }
+                ?.filter { it.productId().isNotBlank() }
+                .orEmpty()
             savedProductIds.clear()
             savedProductIds.addAll(remoteIds)
             savedFlow.value = savedProductIds.toSet()
+            savedProductsFlow.value = remoteProducts
             applyScalarCountsMap(response["counts"] as? Map<*, *>) { id, count ->
                 statsRepo.updateSavesCount(id, count)
             }
@@ -568,6 +577,7 @@ internal class RepositorioGuardadosYLikes(
     fun clearPrivateUserData() {
         savedProductIds.clear()
         savedFlow.value = emptySet()
+        savedProductsFlow.value = emptyList()
         likedPublicationIds.clear()
         likedFlow.value = emptySet()
         likesLoadedToken = null
