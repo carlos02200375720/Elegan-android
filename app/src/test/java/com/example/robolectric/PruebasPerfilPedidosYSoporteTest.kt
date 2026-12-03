@@ -400,6 +400,58 @@ class PruebasPerfilPedidosYSoporteTest {
             MobileSession.clear(context)
         }
     }
+
+    @Test
+    fun `support chat loads newest page first and can append older messages`(): Unit = runBlocking {
+        val context = obtenerContextoPrueba()
+        reiniciarSesionClienteDemo(context)
+        val requestedCursors = mutableListOf<String?>()
+        val fakeApi = object : BaseFakeEleganAuthApi() {
+            override suspend fun getMessages(
+                authorization: String,
+                limit: Int,
+                cursor: String?
+            ): Map<String, Any?> {
+                assertEquals("Bearer cliente_backend_token", authorization)
+                assertEquals(100, limit)
+                requestedCursors.add(cursor)
+                return if (cursor == null) {
+                    mapOf(
+                        "items" to listOf(
+                            mapOf("id" to "m2", "sender" to "user", "text" to "Mensaje reciente 1", "createdAt" to "2026-12-03T10:01:00Z"),
+                            mapOf("id" to "m3", "sender" to "support", "text" to "Mensaje reciente 2", "createdAt" to "2026-12-03T10:02:00Z")
+                        ),
+                        "hasMore" to true,
+                        "nextCursor" to "cursor-anterior"
+                    )
+                } else {
+                    assertEquals("cursor-anterior", cursor)
+                    mapOf(
+                        "items" to listOf(
+                            mapOf("id" to "m1", "sender" to "user", "text" to "Mensaje antiguo", "createdAt" to "2026-12-03T10:00:00Z")
+                        ),
+                        "hasMore" to false,
+                        "nextCursor" to null
+                    )
+                }
+            }
+        }
+
+        try {
+            val repo = RepositorioMensajesSoporte(context) { fakeApi }
+            val recent = repo.refreshMessages()
+            assertEquals(listOf("m2", "m3"), recent.map { it.id })
+            assertTrue(repo.hasOlderMessages())
+
+            val complete = repo.loadOlderMessages()
+            assertEquals(listOf("m1", "m2", "m3"), complete.map { it.id })
+            assertFalse(repo.hasOlderMessages())
+            assertEquals(listOf(null, "cursor-anterior"), requestedCursors)
+        } finally {
+            MobileSession.clear(context)
+        }
+    }
+
 }
 
 private open class OrdersFakeEleganAuthApi : BaseFakeEleganAuthApi()
