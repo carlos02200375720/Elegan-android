@@ -252,7 +252,15 @@ fun Map<*, *>.toProduct(): Product {
         videoUrl = resolvedVideoUrl,
         galleryVideoUrls = resolvedGalleryVideos,
         hasVideo = isExplicitVideo || resolvedVideoUrl.isNotBlank() || resolvedGalleryVideos.isNotEmpty(),
-        inStock = readBoolean("inStock", "in_stock", defaultValue = true),
+        inStock = readBoolean(
+            "inStock",
+            "in_stock",
+            defaultValue = when (val stock = this["stock"]) {
+                is Number -> stock.toDouble() > 0.0
+                is String -> stock.trim().toIntOrNull()?.let { it > 0 } ?: true
+                else -> true
+            }
+        ),
         allowCashOnDelivery = readBoolean("allowCashOnDelivery", "allow_cash_on_delivery", defaultValue = true),
         mediaFormat = firstNonBlankString("mediaFormat", "media_format").ifBlank { "1:1" },
         sizes = readStringArray("sizes"),
