@@ -276,7 +276,11 @@ internal interface EleganAuthApi {
     ): PerfilActualizadoRespuesta
 
     @GET("api/movil/orders")
-    suspend fun getOrders(@Header("Authorization") authorization: String): Map<String, Any?>
+    suspend fun getOrders(
+        @Header("Authorization") authorization: String,
+        @Query("limit") limit: Int = 50,
+        @Query("cursor") cursor: String? = null
+    ): Map<String, Any?>
 
     @POST("api/movil/coupons/validate")
     suspend fun validateCoupon(
