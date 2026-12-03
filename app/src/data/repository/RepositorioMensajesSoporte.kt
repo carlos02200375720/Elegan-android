@@ -120,12 +120,10 @@ internal class RepositorioMensajesSoporte(
                 response,
                 optionalUserId(appContext).orEmpty()
             )
+            // El backend devuelve cada página en orden cronológico y el cursor
+            // garantiza que esta página sea anterior a la ya cargada.
             val merged = (olderMessages + messagesList.filter { it.id != "welcome" })
                 .distinctBy { it.id }
-                .sortedWith(
-                    compareBy<SupportMessage> { it.createdAt.orEmpty() }
-                        .thenBy { it.id }
-                )
             nextMessagesCursor = response["nextCursor"] as? String
             hasMoreMessages = response["hasMore"] as? Boolean ?: false
             synchronized(this) {
