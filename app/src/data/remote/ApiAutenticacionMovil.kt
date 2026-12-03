@@ -115,6 +115,7 @@ internal interface EleganAuthApi {
     @GET("api/movil/products/personalized")
     suspend fun personalizedProductsPage(
         @Header("Authorization") authorization: String?,
+        @Query("placement") placement: String,
         @Query("page") page: Int,
         @Query("limit") limit: Int,
         @Query("category") category: String? = null,
