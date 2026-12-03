@@ -23,6 +23,8 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -61,7 +63,10 @@ import com.example.ui.theme.EleganMuted
 @Composable
 internal fun SeccionPedidosPerfil(
     orders: List<Order>,
-    catalogProducts: List<Product> = emptyList()
+    catalogProducts: List<Product> = emptyList(),
+    hasMoreOrders: Boolean = false,
+    isLoadingOlderOrders: Boolean = false,
+    onLoadOlderOrders: () -> Unit = {}
 ) {
     val catalogImageById = remember(catalogProducts) {
         catalogProducts.mapNotNull { product ->
@@ -125,6 +130,19 @@ internal fun SeccionPedidosPerfil(
                         }
                     }
                 )
+            }
+            if (hasMoreOrders || isLoadingOlderOrders) {
+                TextButton(
+                    onClick = onLoadOlderOrders,
+                    enabled = !isLoadingOlderOrders,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (isLoadingOlderOrders) {
+                        CircularProgressIndicator()
+                    } else {
+                        Text("Cargar pedidos anteriores")
+                    }
+                }
             }
         }
     }
