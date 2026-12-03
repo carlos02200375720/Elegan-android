@@ -84,6 +84,12 @@ class CarritoYPedidosViewModel(
         .catch { emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    private val _hasMoreOrders = MutableStateFlow(false)
+    val hasMoreOrders: StateFlow<Boolean> = _hasMoreOrders.asStateFlow()
+
+    private val _isLoadingOlderOrders = MutableStateFlow(false)
+    val isLoadingOlderOrders: StateFlow<Boolean> = _isLoadingOlderOrders.asStateFlow()
+
     init {
         if (autoLoad) {
             loadCashOnDeliveryConfig()
@@ -162,10 +168,32 @@ class CarritoYPedidosViewModel(
         viewModelScope.launch {
             try {
                 repository.refreshOrders()
+                _hasMoreOrders.value = repository.hasMoreOrders()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 MonitorErrores.registrarError("EleganPedidos", "Error al sincronizar las órdenes.", e)
+            }
+        }
+    }
+
+    fun loadOlderOrders() {
+        if (_isLoadingOlderOrders.value || !_hasMoreOrders.value) return
+        viewModelScope.launch {
+            _isLoadingOlderOrders.value = true
+            try {
+                repository.loadOlderOrders()
+                _hasMoreOrders.value = repository.hasMoreOrders()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                MonitorErrores.registrarAdvertencia(
+                    tag = "EleganPedidos",
+                    mensaje = "No se pudieron cargar pedidos anteriores.",
+                    error = e
+                )
+            } finally {
+                _isLoadingOlderOrders.value = false
             }
         }
     }
