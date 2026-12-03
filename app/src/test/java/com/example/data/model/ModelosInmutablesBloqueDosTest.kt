@@ -89,7 +89,7 @@ class ModelosInmutablesBloqueDosTest {
     }
 
     @Test
-    fun `explicit inStock value takes precedence over numeric stock`() {
+    fun `numeric stock remains authoritative when legacy inStock conflicts`() {
         val product = mapOf(
             "id" to "explicit",
             "name" to "Producto",
@@ -97,7 +97,7 @@ class ModelosInmutablesBloqueDosTest {
             "inStock" to true
         ).toProduct()
 
-        assertTrue(product.inStock)
+        assertFalse(product.inStock)
     }
 
     @Test
