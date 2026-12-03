@@ -28,6 +28,10 @@ class PerfilYSoporteViewModel(
 ) : ViewModel() {
 
     private val _sessionUser = MutableStateFlow<AuthUser?>(repository.currentSessionUser())
+    private val _hasOlderMessages = MutableStateFlow(false)
+    private val _loadingOlderMessages = MutableStateFlow(false)
+    val hasOlderMessages: StateFlow<Boolean> = _hasOlderMessages.asStateFlow()
+    val isLoadingOlderMessages: StateFlow<Boolean> = _loadingOlderMessages.asStateFlow()
     private var pendingSupportMessageFingerprint: String? = null
     private var pendingSupportMessageId: String? = null
     private var pendingSupportUploadedMediaUrl: String? = null
@@ -54,6 +58,8 @@ class PerfilYSoporteViewModel(
 
     fun clearSessionSnapshot() {
         _sessionUser.value = null
+        _hasOlderMessages.value = false
+        _loadingOlderMessages.value = false
         pendingSupportMessageFingerprint = null
         pendingSupportMessageId = null
         pendingSupportUploadedMediaUrl = null
@@ -81,6 +87,7 @@ class PerfilYSoporteViewModel(
         viewModelScope.launch {
             try {
                 repository.refreshMessages()
+                _hasOlderMessages.value = repository.hasOlderMessages()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -89,6 +96,27 @@ class PerfilYSoporteViewModel(
                     "Error al sincronizar mensajes: ${e.message}",
                     e
                 )
+            }
+        }
+    }
+
+    fun loadOlderMessages() {
+        if (_loadingOlderMessages.value || !_hasOlderMessages.value) return
+        viewModelScope.launch {
+            _loadingOlderMessages.value = true
+            try {
+                repository.loadOlderMessages()
+                _hasOlderMessages.value = repository.hasOlderMessages()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                MonitorErrores.registrarError(
+                    "EleganSoporte",
+                    "No se pudieron cargar mensajes anteriores: ${e.message}",
+                    e
+                )
+            } finally {
+                _loadingOlderMessages.value = false
             }
         }
     }
