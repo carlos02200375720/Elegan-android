@@ -329,6 +329,10 @@ class EleganRepository internal constructor(
 
     suspend fun refreshOrders(): List<Order> = pedidosRepo.refreshOrders()
 
+    suspend fun loadOlderOrders(): List<Order> = pedidosRepo.loadOlderOrders()
+
+    fun hasMoreOrders(): Boolean = pedidosRepo.hasMoreOrders()
+
     suspend fun validateCoupon(code: String, selectedCartItemIds: List<String>): Map<String, Any?> =
         pedidosRepo.validateCoupon(code, selectedCartItemIds)
 
