@@ -386,6 +386,8 @@ class EleganRepository internal constructor(
 
     fun observeUserProfile(): Flow<UserProfile?> = perfilYCuentaRepo.observeUserProfile()
 
+    fun observeProfileApiError(): Flow<ErrorApi?> = perfilYCuentaRepo.observeProfileApiError()
+
     suspend fun refreshUserProfile() = perfilYCuentaRepo.refreshUserProfile()
 
     suspend fun saveUserProfile(name: String, email: String, phone: String, address: String, city: String) =
