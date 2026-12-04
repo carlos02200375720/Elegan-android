@@ -1,5 +1,9 @@
 package com.example.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -66,8 +70,27 @@ internal fun SeccionPedidosPerfil(
     catalogProducts: List<Product> = emptyList(),
     hasMoreOrders: Boolean = false,
     isLoadingOlderOrders: Boolean = false,
-    onLoadOlderOrders: () -> Unit = {}
+    onLoadOlderOrders: () -> Unit = {},
+    onRetryPaymentProof: (String, Uri, (Result<Unit>) -> Unit) -> Unit = { _, _, result -> result(Result.failure(IllegalStateException("Acción no disponible"))) }
 ) {
+    var proofOrderId by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var proofUploadMessage by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var isUploadingProof by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val proofPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val orderId = proofOrderId
+        if (uri != null && !orderId.isNullOrBlank()) {
+            isUploadingProof = true
+            proofUploadMessage = null
+            onRetryPaymentProof(orderId, uri) { result ->
+                isUploadingProof = false
+                proofUploadMessage = result.fold(
+                    { "Comprobante enviado. Espera la revisión de Elegan." },
+                    { error -> error.message ?: "No se pudo enviar el comprobante." }
+                )
+                proofOrderId = null
+            }
+        }
+    }
     val catalogImageById = remember(catalogProducts) {
         catalogProducts.mapNotNull { product ->
             val id = product.productId()
@@ -81,6 +104,15 @@ internal fun SeccionPedidosPerfil(
             val img = product.productImageUrl()
             if (name.isNotBlank() && img.isNotBlank()) name to img else null
         }.toMap()
+    }
+
+    proofUploadMessage?.let { message ->
+        Text(
+            text = message,
+            color = if (message.startsWith("Comprobante enviado")) EleganGreen else Color(0xFFC62828),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+        )
     }
 
     Row(
@@ -128,6 +160,11 @@ internal fun SeccionPedidosPerfil(
                                 ?: catalogImageByName[item.name.trim().lowercase()]
                                 ?: ""
                         }
+                    },
+                    isUploadingProof = isUploadingProof && proofOrderId == order.id,
+                    onRetryPaymentProof = {
+                        proofOrderId = order.id
+                        proofPicker.launch("image/*")
                     }
                 )
             }
@@ -152,7 +189,9 @@ internal fun SeccionPedidosPerfil(
 fun OrderHistoryItemCard(
     order: Order,
     modifier: Modifier = Modifier,
-    resolveProductImage: (OrderItem) -> String = { it.imageUrl }
+    resolveProductImage: (OrderItem) -> String = { it.imageUrl },
+    isUploadingProof: Boolean = false,
+    onRetryPaymentProof: () -> Unit = {}
 ) {
     val (statusLabel, statusBg, statusFg) = remember(order.status) {
         formatOrderStatus(order.status)
@@ -374,6 +413,39 @@ fun OrderHistoryItemCard(
                         maxLines = 1,
                         softWrap = false
                     )
+                }
+
+                val paymentState = order.paymentStatus.trim().lowercase()
+                if (paymentState.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OrderDetailMetaRow(
+                        icon = Icons.Default.Payments,
+                        label = "Estado del pago:",
+                        value = when (paymentState) {
+                            "awaiting_proof" -> "Pendiente de comprobante"
+                            "proof_submitted" -> "Comprobante en revisión"
+                            "proof_rejected" -> "Comprobante rechazado"
+                            "verified" -> "Verificado"
+                            "expired" -> "Vencido"
+                            "cancelled" -> "Cancelado"
+                            else -> paymentState.replace('_', ' ')
+                        }
+                    )
+                }
+                if (
+                    order.paymentMethod == "Transferencia bancaria" &&
+                    paymentState in setOf("awaiting_proof", "proof_rejected") &&
+                    order.status != "cancelado"
+                ) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TextButton(
+                        onClick = onRetryPaymentProof,
+                        enabled = !isUploadingProof,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (isUploadingProof) CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                        else Text(if (paymentState == "proof_rejected") "Subir nuevo comprobante" else "Enviar comprobante")
+                    }
                 }
             }
         }
