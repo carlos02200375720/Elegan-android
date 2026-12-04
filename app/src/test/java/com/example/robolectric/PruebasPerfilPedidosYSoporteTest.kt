@@ -249,7 +249,8 @@ class PruebasPerfilPedidosYSoporteTest {
                     mapOf(
                         "id" to "ORD_FINAL_900",
                         "customer_name" to "Carlos Méndez",
-                        "payment_method" to "Transferencia bancaria",
+                        "payment_method" to "bank_transfer",
+                        "payment_status" to "proof_rejected",
                         "subtotal" to 3000.0,
                         "discount" to 200.0,
                         "shipping_cost" to 500.0,
@@ -280,6 +281,7 @@ class PruebasPerfilPedidosYSoporteTest {
         val parsedOrder = orders.first()
         assertEquals("ORD_FINAL_900", parsedOrder.id)
         assertEquals("Transferencia bancaria", parsedOrder.paymentMethod)
+        assertEquals("proof_rejected", parsedOrder.paymentStatus)
         assertEquals(3000.0, parsedOrder.subtotal, 0.01)
         assertEquals(200.0, parsedOrder.discount, 0.01)
         assertEquals(500.0, parsedOrder.shippingCost, 0.01)
