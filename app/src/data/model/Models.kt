@@ -500,6 +500,7 @@ data class Order(
     val total: Double = 0.0,
     val itemCount: Long = 1L,
     val status: String = "confirmado",
+    val paymentStatus: String = "",
     val itemsSummary: String = "",
     val items: List<OrderItem> = emptyList(),
     val createdAt: String? = null
