@@ -72,6 +72,9 @@ internal fun SeccionPedidosPerfil(
     orders: List<Order>,
     catalogProducts: List<Product> = emptyList(),
     hasMoreOrders: Boolean = false,
+    isLoadingOrders: Boolean = false,
+    ordersError: String? = null,
+    onRetryOrders: () -> Unit = {},
     isLoadingOlderOrders: Boolean = false,
     onLoadOlderOrders: () -> Unit = {},
     onRetryPaymentProof: (String, Uri, (Result<Unit>) -> Unit) -> Unit = { _, _, result -> result(Result.failure(IllegalStateException("Acción no disponible"))) }
@@ -137,7 +140,32 @@ internal fun SeccionPedidosPerfil(
         )
     }
 
-    if (orders.isEmpty()) {
+    if (ordersError != null) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = ordersError,
+                color = Color(0xFFC62828),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            TextButton(onClick = onRetryOrders, enabled = !isLoadingOrders) {
+                if (isLoadingOrders) CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                else Text("Reintentar carga de pedidos")
+            }
+        }
+    }
+
+    if (orders.isEmpty() && isLoadingOrders) {
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+    } else if (orders.isEmpty() && ordersError == null) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -149,7 +177,7 @@ internal fun SeccionPedidosPerfil(
                 style = MaterialTheme.typography.bodyMedium.copy(color = Color.Gray)
             )
         }
-    } else {
+    } else if (orders.isNotEmpty()) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
