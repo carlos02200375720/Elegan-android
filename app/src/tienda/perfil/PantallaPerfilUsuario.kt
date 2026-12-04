@@ -55,6 +55,9 @@ fun PerfilScreen(
     onLoadOlderOrders: () -> Unit = {},
     onRetryPaymentProof: (String, Uri, (Result<Unit>) -> Unit) -> Unit = { _, _, result -> result(Result.failure(IllegalStateException("Acción no disponible"))) },
     savedProducts: List<Product> = emptyList(),
+    isLoadingSavedProducts: Boolean = false,
+    savedProductsError: String? = null,
+    onRetrySavedProducts: () -> Unit = {},
     catalogProducts: List<Product> = emptyList(),
     cartItemCount: Long = 0L,
     sessionUserName: String = "",
@@ -169,6 +172,9 @@ fun PerfilScreen(
                                         savedProducts = savedProducts,
                                         onProductClick = onProductClick,
                                         onExploreClick = onExploreClick,
+                                        isLoading = isLoadingSavedProducts,
+                                        loadError = savedProductsError,
+                                        onRetry = onRetrySavedProducts,
                                         modifier = Modifier.fillMaxWidth().testTag("profile_saved_section")
                                     )
                                     "delivery" -> SeccionEntregaPerfil(
