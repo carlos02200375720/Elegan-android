@@ -1,5 +1,7 @@
 package com.example.ui
 
+import android.net.Uri
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -48,6 +50,7 @@ fun PerfilScreen(
     hasMoreOrders: Boolean = false,
     isLoadingOlderOrders: Boolean = false,
     onLoadOlderOrders: () -> Unit = {},
+    onRetryPaymentProof: (String, Uri, (Result<Unit>) -> Unit) -> Unit = { _, _, result -> result(Result.failure(IllegalStateException("Acción no disponible"))) },
     savedProducts: List<Product> = emptyList(),
     catalogProducts: List<Product> = emptyList(),
     cartItemCount: Long = 0L,
@@ -222,7 +225,8 @@ fun PerfilScreen(
                                         catalogProducts = catalogProducts,
                                         hasMoreOrders = hasMoreOrders,
                                         isLoadingOlderOrders = isLoadingOlderOrders,
-                                        onLoadOlderOrders = onLoadOlderOrders
+                                        onLoadOlderOrders = onLoadOlderOrders,
+                                        onRetryPaymentProof = onRetryPaymentProof
                                     )
                                 }
                             }
