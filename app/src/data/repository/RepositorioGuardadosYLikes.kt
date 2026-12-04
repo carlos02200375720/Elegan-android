@@ -32,6 +32,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+internal data class EstadoCargaGuardados(
+    val isLoading: Boolean = false,
+    val hasLoaded: Boolean = false,
+    val error: String? = null
+)
+
 internal class RepositorioGuardadosYLikes(
     private val appContext: Context,
     private val statsRepo: RepositorioEstadisticasPublicaciones,
@@ -44,6 +50,7 @@ internal class RepositorioGuardadosYLikes(
     private val savedProductIds = ConcurrentHashMap.newKeySet<String>()
     private val savedFlow = MutableStateFlow<Set<String>>(emptySet())
     private val savedProductsFlow = MutableStateFlow<List<Product>>(emptyList())
+    private val savedProductsLoadState = MutableStateFlow(EstadoCargaGuardados())
     private val likedPublicationIds = ConcurrentHashMap.newKeySet<String>()
     private val likedFlow = MutableStateFlow<Set<String>>(emptySet())
     private val likeMutexes = ConcurrentHashMap<String, Mutex>()
@@ -176,6 +183,8 @@ internal class RepositorioGuardadosYLikes(
 
     fun observeSavedProducts(): Flow<List<Product>> = savedProductsFlow.asStateFlow()
 
+    fun observeSavedProductsLoadState(): Flow<EstadoCargaGuardados> = savedProductsLoadState.asStateFlow()
+
     fun observeLikedPublicationIds(): Flow<Set<String>> = likedFlow.asStateFlow()
 
     fun observePublicationStats(): Flow<Map<String, PublicationStats>> = statsRepo.statsFlow
@@ -185,9 +194,18 @@ internal class RepositorioGuardadosYLikes(
     }
 
     suspend fun refreshSavedProducts(): Set<String> = withContext(Dispatchers.IO) {
-        flushPendingVisitorShares()
-        val token = activeBackendToken() ?: return@withContext savedProductIds.toSet()
+        val token = activeBackendToken()
+        if (token == null) {
+            savedProductsLoadState.value = EstadoCargaGuardados(hasLoaded = true)
+            return@withContext savedProductIds.toSet()
+        }
+
+        savedProductsLoadState.value = EstadoCargaGuardados(
+            isLoading = true,
+            hasLoaded = savedProductsLoadState.value.hasLoaded
+        )
         try {
+            flushPendingVisitorShares()
             val response = apiProvider().getSaved("Bearer $token")
             val remoteIds = extractSavedProductIdsJson(response)
             val remoteProducts = (response["items"] as? List<*>)
@@ -204,10 +222,18 @@ internal class RepositorioGuardadosYLikes(
             applyScalarCountsMap(response["savesCounts"] as? Map<*, *>) { id, count ->
                 statsRepo.updateSavesCount(id, count)
             }
+            savedProductsLoadState.value = EstadoCargaGuardados(hasLoaded = true)
             savedFlow.value
         } catch (e: CancellationException) {
+            savedProductsLoadState.value = EstadoCargaGuardados(
+                hasLoaded = savedProductsLoadState.value.hasLoaded
+            )
             throw e
         } catch (e: Exception) {
+            savedProductsLoadState.value = EstadoCargaGuardados(
+                hasLoaded = true,
+                error = "No se pudieron cargar tus productos guardados. Comprueba tu conexión e inténtalo de nuevo."
+            )
             MonitorErrores.registrarAdvertencia(
                 tag = "EleganSaved",
                 mensaje = "No se pudieron obtener los productos guardados desde el backend.",
