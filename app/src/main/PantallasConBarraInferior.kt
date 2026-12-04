@@ -468,6 +468,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
         val ordersError by carritoYPedidosViewModel.ordersError.collectAsStateWithLifecycle()
         val isLoadingOlderOrders by carritoYPedidosViewModel.isLoadingOlderOrders.collectAsStateWithLifecycle()
         val userProfile by perfilYSoporteViewModel.userProfile.collectAsStateWithLifecycle()
+        val profileLoadError by perfilYSoporteViewModel.profileLoadError.collectAsStateWithLifecycle()
         val sessionUser by perfilYSoporteViewModel.sessionUser.collectAsStateWithLifecycle()
         val savedProducts by interaccionesViewModel.savedProducts.collectAsStateWithLifecycle()
         val savedProductsLoadState by interaccionesViewModel.savedProductsLoadState.collectAsStateWithLifecycle()
@@ -494,6 +495,8 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
         ) {
             PerfilScreen(
                 userProfile = userProfile,
+                profileLoadError = profileLoadError,
+                onRetryProfile = perfilYSoporteViewModel::refreshUserProfile,
                 orders = orders,
                 hasMoreOrders = hasMoreOrders,
                 isLoadingOrders = isLoadingOrders,
