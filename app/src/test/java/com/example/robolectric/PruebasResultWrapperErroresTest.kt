@@ -217,6 +217,63 @@ class PruebasResultWrapperErroresTest {
     }
 
     @Test
+    fun `pedidos conservan la lista anterior cuando falla la carga y permiten reintentar`() = runBlocking {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        var failOrdersRequest = false
+        val ordersApi = object : BaseFakeEleganAuthApi() {
+            override suspend fun getOrders(
+                authorization: String,
+                limit: Int,
+                cursor: String?
+            ): Map<String, Any?> {
+                if (failOrdersRequest) throw SocketTimeoutException("Timeout orders")
+                return mapOf(
+                    "items" to listOf(
+                        mapOf(
+                            "id" to "order_profile_001",
+                            "total" to 1250,
+                            "status" to "confirmed"
+                        )
+                    ),
+                    "hasMore" to false,
+                    "nextCursor" to null
+                )
+            }
+        }
+        val carritoRepo = RepositorioCarrito(
+            appContext = context,
+            apiProvider = { ordersApi },
+            tokenProvider = { "valid_jwt_token" }
+        )
+        val pedidosRepo = RepositorioPedidos(
+            appContext = context,
+            carritoRepo = carritoRepo,
+            apiProvider = { ordersApi },
+            tokenProvider = { "valid_jwt_token" }
+        )
+
+        val initialResult = pedidosRepo.refreshOrdersResult()
+        assertTrue(initialResult is ResultWrapper.Success)
+        assertEquals(listOf("order_profile_001"), pedidosRepo.observeOrders().first().map { it.id })
+
+        failOrdersRequest = true
+        val failedResult = pedidosRepo.refreshOrdersResult()
+        assertTrue(failedResult is ResultWrapper.Error)
+        assertEquals(
+            "El fallo de red no debe borrar los pedidos ya cargados",
+            listOf("order_profile_001"),
+            pedidosRepo.observeOrders().first().map { it.id }
+        )
+        assertTrue(pedidosRepo.observeOrdersApiError().first() is ErrorApi.NetworkError)
+
+        failOrdersRequest = false
+        val retryResult = pedidosRepo.refreshOrdersResult()
+        assertTrue(retryResult is ResultWrapper.Success)
+        assertEquals(null, pedidosRepo.observeOrdersApiError().first())
+        assertEquals(listOf("order_profile_001"), pedidosRepo.observeOrders().first().map { it.id })
+    }
+
+    @Test
     fun `repositorio pedidos y mapeador traducen HTTP 409 INSUFFICIENT_STOCK con mensaje claro y clasificacion de negocio`() = runBlocking {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         var currentErrorBody = """{"detail":"INSUFFICIENT_STOCK"}"""
