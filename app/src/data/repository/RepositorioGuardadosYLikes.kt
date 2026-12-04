@@ -32,7 +32,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-internal data class EstadoCargaGuardados(
+data class EstadoCargaGuardados(
     val isLoading: Boolean = false,
     val hasLoaded: Boolean = false,
     val error: String? = null
