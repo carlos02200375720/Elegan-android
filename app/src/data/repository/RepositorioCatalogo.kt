@@ -1,11 +1,8 @@
 package com.example.data.repository
 
-import androidx.paging.ExperimentalPagingApi
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
-import androidx.paging.map
-import androidx.room.withTransaction
 import com.example.data.error.ApiParsingException
 import com.example.data.error.ErrorApi
 import com.example.data.error.ResultWrapper
@@ -14,8 +11,6 @@ import android.content.Context
 import com.example.data.local.EleganDatabase
 import com.example.data.local.PendingLearningEventEntity
 import com.example.data.work.ProgramadorColaEventosAprendizaje
-import com.example.data.local.toDomain
-import com.example.data.local.toEntity
 import com.example.data.model.Product
 import com.example.data.model.productId
 import com.example.data.model.AtribucionRecomendacion
@@ -57,19 +52,7 @@ internal class RepositorioCatalogo(
         if (productId == null) recommendationModelVersions[placement]
         else recommendationModelVersions["$placement:$productId"]
 
-    fun observeProducts(): Flow<List<Product>> {
-        val dbProvider = databaseProvider
-        if (dbProvider != null) {
-            return flow {
-                emitAll(
-                    dbProvider().productDao()
-                        .observeAllProducts()
-                        .map { entities -> entities.map { it.toDomain() } }
-                )
-            }.flowOn(Dispatchers.IO)
-        }
-        return productsFlow.asStateFlow()
-    }
+    fun observeProducts(): Flow<List<Product>> = productsFlow.asStateFlow()
 
     fun observeLoading(): Flow<Boolean> = isLoadingFlow.asStateFlow()
 
@@ -79,10 +62,9 @@ internal class RepositorioCatalogo(
 
     /**
      * Crea un flujo paginado de Paging 3 con ventana deslizante en memoria ([maxSize]).
-     * Cuando existe base de datos local Room ([databaseProvider]), Room actúa como fuente única
-     * de verdad y [ProductosRemoteMediator] sincroniza en segundo plano manteniendo soporte offline.
+     * Cada página y cada detalle se obtienen directamente del backend; solo existe una caché LRU
+     * temporal y acotada en memoria para la sesión actual.
      */
-    @OptIn(ExperimentalPagingApi::class)
     fun observePagedProducts(
         category: String? = null,
         query: String? = null,
@@ -98,10 +80,7 @@ internal class RepositorioCatalogo(
         val cleanCategory = category?.trim()?.takeIf { it.isNotBlank() }
         val cleanQuery = query?.trim()?.takeIf { it.isNotBlank() }
 
-        val dbProvider = databaseProvider
-        if (dbProvider != null) {
-            val queryPattern = cleanQuery?.let { "%${it.lowercase()}%" }
-            return Pager(
+        return Pager(
                 config = PagingConfig(
                     pageSize = safePageSize,
                     prefetchDistance = safePrefetch,
@@ -327,7 +306,7 @@ internal class RepositorioCatalogo(
     }
 
     suspend fun refreshProducts(): List<Product> =
-        refreshProductsResult().getOrElse { obtenerProductosGuardadosLocalmente() }
+        refreshProductsResult().getOrElse { productsFlow.value }
 
     suspend fun fetchProductsFromBackend(): List<Product> = withContext(Dispatchers.IO) {
         val response = apiProvider().products()
@@ -342,7 +321,6 @@ internal class RepositorioCatalogo(
         }
         val items = extractJsonItems(response)
         reemplazarCacheAcotada(items)
-        persistirCatalogoEnRoom(items)
         items
     }
 
@@ -531,7 +509,6 @@ internal class RepositorioCatalogo(
                 )
             }
             registrarPaginaEnCacheAcotada(listOf(parsed))
-            persistirProductoIndividualEnRoom(parsed)
             parsed
         }
     }
@@ -543,45 +520,8 @@ internal class RepositorioCatalogo(
             is ResultWrapper.Error, ResultWrapper.Loading -> {
                 synchronized(cacheLock) { boundedCache[productId] }
                     ?: productsFlow.value.find { it.id == productId }
-                    ?: buscarProductoEnRoom(productId)
+
             }
-        }
-    }
-
-    private suspend fun persistirCatalogoEnRoom(items: List<Product>) {
-        val db = databaseProvider?.invoke() ?: return
-        val nowMs = System.currentTimeMillis()
-        val entities = items.mapIndexedNotNull { index, product ->
-            if (product.id.isBlank()) return@mapIndexedNotNull null
-            product.toEntity(sortOrder = index, syncedAtMs = nowMs)
-        }
-        db.withTransaction {
-            db.productDao().deleteAll()
-            db.productRemoteKeyDao().clearAll()
-            if (entities.isNotEmpty()) {
-                db.productDao().upsertAll(entities)
-            }
-        }
-    }
-
-    private suspend fun persistirProductoIndividualEnRoom(product: Product) {
-        val db = databaseProvider?.invoke() ?: return
-        if (product.id.isBlank()) return
-        val dao = db.productDao()
-        val existingOrder = dao.getSortOrder(product.id) ?: DETAIL_ONLY_SORT_ORDER
-        dao.upsert(product.toEntity(sortOrder = existingOrder, syncedAtMs = System.currentTimeMillis()))
-    }
-
-    private suspend fun buscarProductoEnRoom(productId: String): Product? {
-        val db = databaseProvider?.invoke() ?: return null
-        val dao = db.productDao()
-        return (dao.getById(productId) ?: dao.getByIdIgnoreCase(productId))?.toDomain()
-    }
-
-    private suspend fun obtenerProductosGuardadosLocalmente(): List<Product> {
-        val db = databaseProvider?.invoke() ?: return productsFlow.value
-        return withContext(Dispatchers.IO) {
-            db.productDao().getAllProducts().map { it.toDomain() }
         }
     }
 
@@ -623,7 +563,6 @@ internal class RepositorioCatalogo(
 
     companion object {
         private const val MAX_BOUNDED_PRODUCTS_CACHE = 250
-        private const val DETAIL_ONLY_SORT_ORDER = 500_000
     }
 }
 
