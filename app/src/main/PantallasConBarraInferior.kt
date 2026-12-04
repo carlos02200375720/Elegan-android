@@ -495,6 +495,9 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                 hasMoreOrders = hasMoreOrders,
                 isLoadingOlderOrders = isLoadingOlderOrders,
                 onLoadOlderOrders = carritoYPedidosViewModel::loadOlderOrders,
+                onRetryPaymentProof = { orderId, uri, onResult ->
+                    carritoYPedidosViewModel.uploadPaymentProof(orderId, uri, onResult)
+                },
                 savedProducts = savedProducts,
                 catalogProducts = products,
                 cartItemCount = totalCartCount,
