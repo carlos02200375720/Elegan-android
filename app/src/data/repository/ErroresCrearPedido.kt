@@ -2,14 +2,14 @@ package com.example.data.repository
 
 import org.json.JSONObject
 
-private data class DetalleErrorCrearPedido(
+internal data class DetalleErrorCrearPedido(
     val detail: String?,
     val message: String? = null,
     val productName: String? = null,
     val availableStock: Int? = null
 )
 
-private fun parsearCuerpoErrorCrearPedido(rawBody: String?): DetalleErrorCrearPedido {
+internal fun parsearCuerpoErrorCrearPedido(rawBody: String?): DetalleErrorCrearPedido {
     val clean = rawBody?.trim().orEmpty()
     if (clean.isEmpty()) return DetalleErrorCrearPedido(detail = null)
 
