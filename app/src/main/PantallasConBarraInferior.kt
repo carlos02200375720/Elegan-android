@@ -470,6 +470,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
         val userProfile by perfilYSoporteViewModel.userProfile.collectAsStateWithLifecycle()
         val sessionUser by perfilYSoporteViewModel.sessionUser.collectAsStateWithLifecycle()
         val savedProducts by interaccionesViewModel.savedProducts.collectAsStateWithLifecycle()
+        val savedProductsLoadState by interaccionesViewModel.savedProductsLoadState.collectAsStateWithLifecycle()
 
         val totalCartCount = totalCartCountProvider()
 
@@ -504,6 +505,9 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                     carritoYPedidosViewModel.uploadPaymentProof(orderId, uri, onResult)
                 },
                 savedProducts = savedProducts,
+                isLoadingSavedProducts = savedProductsLoadState.isLoading || (isAuthenticated && !savedProductsLoadState.hasLoaded),
+                savedProductsError = savedProductsLoadState.error,
+                onRetrySavedProducts = interaccionesViewModel::refreshSavedProducts,
                 catalogProducts = products,
                 cartItemCount = totalCartCount,
                 sessionUserName = sessionUser?.name.orEmpty(),
