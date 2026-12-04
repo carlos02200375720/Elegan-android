@@ -256,7 +256,7 @@ class PruebasPerfilPedidosYSoporteTest {
                         "shipping_cost" to 500.0,
                         "total" to 3300.0,
                         "item_count" to 2,
-                        "status" to "pendiente_confirmacion",
+                        "status" to "comprobante_rechazado",
                         "items" to listOf(
                             mapOf(
                                 "productId" to "prod_99",
