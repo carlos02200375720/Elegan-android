@@ -60,7 +60,7 @@ object CoordinadorInicioDiferido {
         val appContext = context.applicationContext
         val appInitializer = AppInitializer.getInstance(appContext)
         val resultado = appInitializer.initializeComponent(BaseDatosLocalInitializer::class.java)
-        appInitializer.initializeComponent(SincronizacionCatalogoInitializer::class.java)
+        appInitializer.initializeComponent(ColaEventosAprendizajeInitializer::class.java)
         completado.set(true)
         return resultado
     }
