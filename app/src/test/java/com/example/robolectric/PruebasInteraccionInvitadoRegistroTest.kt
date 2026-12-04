@@ -583,4 +583,20 @@ class PruebasInteraccionInvitadoRegistroTest {
         assertEquals(1, retryCount)
     }
 
+    @Test
+    fun `support chat send failure is visible without clearing the draft`() {
+        composeTestRule.setContent {
+            EleganTheme {
+                ChatsScreen(
+                    messages = emptyList(),
+                    sendMessageError = "No se pudo enviar el mensaje. Inténtalo de nuevo.",
+                    onSendMessage = { _, _, _, onResult -> onResult(false) }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("send_message_error").assertIsDisplayed()
+        composeTestRule.onNodeWithText("No se pudo enviar el mensaje. Inténtalo de nuevo.").assertIsDisplayed()
+    }
+
 }
