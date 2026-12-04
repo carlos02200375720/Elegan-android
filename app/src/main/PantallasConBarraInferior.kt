@@ -464,6 +464,8 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
         val products by catalogoViewModel.products.collectAsStateWithLifecycle()
         val orders by carritoYPedidosViewModel.orders.collectAsStateWithLifecycle()
         val hasMoreOrders by carritoYPedidosViewModel.hasMoreOrders.collectAsStateWithLifecycle()
+        val isLoadingOrders by carritoYPedidosViewModel.isLoadingOrders.collectAsStateWithLifecycle()
+        val ordersError by carritoYPedidosViewModel.ordersError.collectAsStateWithLifecycle()
         val isLoadingOlderOrders by carritoYPedidosViewModel.isLoadingOlderOrders.collectAsStateWithLifecycle()
         val userProfile by perfilYSoporteViewModel.userProfile.collectAsStateWithLifecycle()
         val sessionUser by perfilYSoporteViewModel.sessionUser.collectAsStateWithLifecycle()
@@ -493,6 +495,9 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                 userProfile = userProfile,
                 orders = orders,
                 hasMoreOrders = hasMoreOrders,
+                isLoadingOrders = isLoadingOrders,
+                ordersError = ordersError,
+                onRetryOrders = carritoYPedidosViewModel::refreshOrders,
                 isLoadingOlderOrders = isLoadingOlderOrders,
                 onLoadOlderOrders = carritoYPedidosViewModel::loadOlderOrders,
                 onRetryPaymentProof = { orderId, uri, onResult ->
