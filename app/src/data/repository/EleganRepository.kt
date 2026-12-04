@@ -270,6 +270,9 @@ class EleganRepository internal constructor(
 
     fun observeSavedProducts(): Flow<List<Product>> = guardadosYLikesRepo.observeSavedProducts()
 
+    fun observeSavedProductsLoadState(): Flow<EstadoCargaGuardados> =
+        guardadosYLikesRepo.observeSavedProductsLoadState()
+
     suspend fun refreshSavedProducts(): Set<String> = guardadosYLikesRepo.refreshSavedProducts()
 
     suspend fun refreshPublicationLikes(): Set<String> =
