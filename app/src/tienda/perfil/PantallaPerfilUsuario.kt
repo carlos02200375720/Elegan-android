@@ -56,6 +56,7 @@ fun PerfilScreen(
     ordersError: String? = null,
     onRetryOrders: () -> Unit = {},
     isLoadingOlderOrders: Boolean = false,
+    olderOrdersError: String? = null,
     onLoadOlderOrders: () -> Unit = {},
     onRetryPaymentProof: (String, Uri, (Result<Unit>) -> Unit) -> Unit = { _, _, result -> result(Result.failure(IllegalStateException("Acción no disponible"))) },
     savedProducts: List<Product> = emptyList(),
@@ -266,6 +267,7 @@ fun PerfilScreen(
                                         ordersError = ordersError,
                                         onRetryOrders = onRetryOrders,
                                         isLoadingOlderOrders = isLoadingOlderOrders,
+                                        olderOrdersError = olderOrdersError,
                                         onLoadOlderOrders = onLoadOlderOrders,
                                         onRetryPaymentProof = onRetryPaymentProof
                                     )
