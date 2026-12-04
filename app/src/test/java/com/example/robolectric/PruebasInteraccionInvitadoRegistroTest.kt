@@ -241,8 +241,7 @@ class PruebasInteraccionInvitadoRegistroTest {
                         showPopup = true
                     },
                     onSaveProfile = { _, _, _, _, _, _ -> },
-                    onNavigateToChats = {},
-                    onSignOut = {}
+                    onNavigateToChats = {}
                 )
 
                 if (showPopup) {
