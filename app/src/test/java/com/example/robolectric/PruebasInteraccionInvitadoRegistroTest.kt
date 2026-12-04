@@ -541,4 +541,46 @@ class PruebasInteraccionInvitadoRegistroTest {
         composeTestRule.waitForIdle()
         assertEquals(productUuid, navigatedProductId)
     }
+    @Test
+    fun `support chat initial load error is visible and can be retried`() {
+        var retryCount = 0
+
+        composeTestRule.setContent {
+            EleganTheme {
+                ChatsScreen(
+                    messages = emptyList(),
+                    messagesLoadError = "No se pudieron cargar tus mensajes.",
+                    onRetryMessages = { retryCount++ },
+                    onSendMessage = { _, _, _, _ -> }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("messages_load_error").assertIsDisplayed()
+        composeTestRule.onNodeWithText("No se pudieron cargar tus mensajes.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Reintentar mensajes").performClick()
+        assertEquals(1, retryCount)
+    }
+
+    @Test
+    fun `support chat older messages error is visible and retryable`() {
+        var retryCount = 0
+
+        composeTestRule.setContent {
+            EleganTheme {
+                ChatsScreen(
+                    messages = emptyList(),
+                    hasOlderMessages = true,
+                    olderMessagesError = "No se pudieron cargar los mensajes anteriores.",
+                    onLoadOlderMessages = { retryCount++ },
+                    onSendMessage = { _, _, _, _ -> }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("older_messages_error").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("retry_older_messages").performClick()
+        assertEquals(1, retryCount)
+    }
+
 }
