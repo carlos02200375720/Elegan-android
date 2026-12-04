@@ -279,6 +279,31 @@ class PruebasInteraccionInvitadoRegistroTest {
     }
 
     @Test
+    fun `authenticated profile shows backend load error and retry action`() {
+        var retryCount = 0
+
+        composeTestRule.setContent {
+            EleganTheme {
+                PerfilScreen(
+                    userProfile = null,
+                    profileLoadError = "No hay conexión con el servidor.",
+                    onRetryProfile = { retryCount++ },
+                    orders = emptyList(),
+                    isAuthenticated = true,
+                    onSaveProfile = { _, _, _, _, _, _ -> },
+                    onNavigateToChats = {}
+                )
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("profile_load_error").assertIsDisplayed()
+        composeTestRule.onNodeWithText("No hay conexión con el servidor.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Reintentar").performClick()
+        assertEquals(1, retryCount)
+    }
+
+    @Test
     fun `guest sending message in Chats opens registration popup and preserves draft`() {
         var sentMessageDirectly = false
 
