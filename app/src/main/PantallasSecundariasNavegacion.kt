@@ -470,6 +470,7 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
         val isLoadingOlderMessages by perfilYSoporteViewModel.isLoadingOlderMessages.collectAsStateWithLifecycle()
         val messagesLoadError by perfilYSoporteViewModel.messagesLoadError.collectAsStateWithLifecycle()
         val olderMessagesError by perfilYSoporteViewModel.olderMessagesError.collectAsStateWithLifecycle()
+        val sendMessageError by perfilYSoporteViewModel.sendMessageError.collectAsStateWithLifecycle()
         val cartItems by carritoYPedidosViewModel.cartItems.collectAsStateWithLifecycle()
 
         LaunchedEffect(Unit) {
@@ -490,6 +491,7 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
                 onLoadOlderMessages = { perfilYSoporteViewModel.loadOlderMessages() },
                 messagesLoadError = messagesLoadError,
                 onRetryMessages = { perfilYSoporteViewModel.refreshMessages() },
+                sendMessageError = sendMessageError,
                 cartItemCount = cartItems.sumOf { it.quantity },
                 isAuthenticated = isAuthenticated,
                 onRequireAuth = onRequireAuth,
