@@ -11,8 +11,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -39,74 +39,95 @@ fun SavedPublicationsGrid(
             .padding(0.dp)
     ) {
         CabeceraPublicacionesGuardadas(savedCount = savedProducts.size)
-
         Spacer(modifier = Modifier.height(14.dp))
 
         when {
             isLoading && savedProducts.isEmpty() -> {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp).testTag("saved_loading_state"),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 28.dp)
+                        .testTag("saved_loading_state"),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     CircularProgressIndicator()
-                    Text("Cargando tus guardados…", modifier = Modifier.padding(top = 12.dp))
+                    Text(
+                        "Cargando tus guardados…",
+                        modifier = Modifier.padding(top = 12.dp)
+                    )
                 }
             }
+
             loadError != null -> {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp).testTag("saved_error_state"),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 20.dp)
+                        .testTag("saved_error_state"),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(loadError, color = MaterialTheme.colorScheme.error)
-                    Button(onClick = onRetry, modifier = Modifier.padding(top = 10.dp)) {
+                    Button(
+                        onClick = onRetry,
+                        modifier = Modifier.padding(top = 10.dp)
+                    ) {
                         Text("Reintentar")
                     }
                     if (savedProducts.isNotEmpty()) {
-                        Text("Mostrando los últimos datos disponibles.", modifier = Modifier.padding(top = 8.dp))
+                        Text(
+                            "Mostrando los últimos datos disponibles.",
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
                     }
                 }
+
                 if (savedProducts.isNotEmpty()) {
-                    val rows = savedProducts.chunked(3)
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        rows.forEach { rowItems ->
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                for (colIndex in 0 until 3) {
-                                    val product = rowItems.getOrNull(colIndex)
-                                    if (product != null) SavedPublicationGridItem(
-                                        product = product,
-                                        onClick = { onProductClick(product) },
-                                        modifier = Modifier.weight(1f)
-                                    ) else Spacer(modifier = Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    }
+                    MostrarCuadriculaGuardados(
+                        savedProducts = savedProducts,
+                        onProductClick = onProductClick
+                    )
                 }
             }
-            savedProducts.isEmpty() -> EstadoVacioPublicacionesGuardadas(onExploreClick = onExploreClick)
+
+            savedProducts.isEmpty() -> {
+                EstadoVacioPublicacionesGuardadas(onExploreClick = onExploreClick)
+            }
+
             else -> {
-            val rows = savedProducts.chunked(3)
-            Column(
+                MostrarCuadriculaGuardados(
+                    savedProducts = savedProducts,
+                    onProductClick = onProductClick
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MostrarCuadriculaGuardados(
+    savedProducts: List<Product>,
+    onProductClick: (Product) -> Unit
+) {
+    val rows = savedProducts.chunked(3)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        rows.forEach { rowItems ->
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                rows.forEach { rowItems ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        for (colIndex in 0 until 3) {
-                            val product = rowItems.getOrNull(colIndex)
-                            if (product != null) {
-                                SavedPublicationGridItem(
-                                    product = product,
-                                    onClick = { onProductClick(product) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            } else {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
+                for (colIndex in 0 until 3) {
+                    val product = rowItems.getOrNull(colIndex)
+                    if (product != null) {
+                        SavedPublicationGridItem(
+                            product = product,
+                            onClick = { onProductClick(product) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
