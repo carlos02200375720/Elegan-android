@@ -53,6 +53,7 @@ fun ChatsScreen(
     onLoadOlderMessages: () -> Unit = {},
     messagesLoadError: String? = null,
     onRetryMessages: () -> Unit = {},
+    sendMessageError: String? = null,
     cartItemCount: Long = 0L,
     isAuthenticated: Boolean = true,
     onRequireAuth: (String, () -> Unit) -> Unit = { _, action -> action() },
@@ -196,6 +197,16 @@ fun ChatsScreen(
                         isCompact = isCompact,
                         maxBubbleWidth = maxBubbleWidth
                     )
+                }
+                if (isAuthenticated && !sendMessageError.isNullOrBlank()) {
+                    item(key = "send_message_error") {
+                        androidx.compose.foundation.layout.Column(
+                            modifier = Modifier.fillMaxWidth().testTag("send_message_error"),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(sendMessageError)
+                        }
+                    }
                 }
                 if (isAuthenticated && !messagesLoadError.isNullOrBlank()) {
                     item(key = "messages_load_error") {
