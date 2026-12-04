@@ -79,7 +79,7 @@ internal fun SeccionPedidosPerfil(
     var proofOrderId by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var proofUploadMessage by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var isUploadingProof by remember { androidx.compose.runtime.mutableStateOf(false) }
-    val proofPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val proofPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val orderId = proofOrderId
         if (uri != null && !orderId.isNullOrBlank()) {
             isUploadingProof = true
@@ -167,7 +167,7 @@ internal fun SeccionPedidosPerfil(
                     isUploadingProof = isUploadingProof && proofOrderId == order.id,
                     onRetryPaymentProof = {
                         proofOrderId = order.id
-                        proofPicker.launch("image/*")
+                        proofPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
                     }
                 )
             }
