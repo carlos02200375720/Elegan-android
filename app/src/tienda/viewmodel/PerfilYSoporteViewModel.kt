@@ -166,6 +166,7 @@ class PerfilYSoporteViewModel(
             try {
                 var resolvedMediaUrl = mediaUri.trim()
                 if (resolvedMediaUrl.startsWith("http://", ignoreCase = true)) {
+                    _sendMessageError.value = "No se puede enviar un adjunto mediante una conexión HTTP no segura."
                     MonitorErrores.registrarError(
                         "EleganSoporte",
                         "Se bloqueó un adjunto de soporte con URL en texto plano (HTTP)."
@@ -184,6 +185,7 @@ class PerfilYSoporteViewModel(
                     !resolvedMediaUrl.startsWith("https://", ignoreCase = true) &&
                     !resolvedMediaUrl.startsWith("/api/movil/messages/media/support/")
                 ) {
+                    _sendMessageError.value = "El adjunto no tiene una dirección segura válida. Vuelve a seleccionarlo."
                     MonitorErrores.registrarError(
                         "EleganSoporte",
                         "Se bloqueó el envío de un adjunto de soporte sin URL HTTPS válida."
