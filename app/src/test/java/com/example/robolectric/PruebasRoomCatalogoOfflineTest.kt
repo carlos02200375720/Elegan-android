@@ -360,9 +360,8 @@ class PruebasRoomCatalogoOfflineTest {
                 }
             }
             try {
-                // Simula la acción de actualización de la UI para iniciar una generación
-                // de Paging 3 antes de esperar los estados del RemoteMediator y los datos de Room.
-                presenter.refresh()
+                // collectFrom inicia la carga inicial de Paging 3. refresh() es una acción
+                // explícita de actualización de UI y no debe invocarse antes de adjuntar PagingData.
                 val combinedStates = combine(
                     presenter.loadStateFlow.filterNotNull(),
                     presenter.onPagesUpdatedFlow.onStart { emit(Unit) }
