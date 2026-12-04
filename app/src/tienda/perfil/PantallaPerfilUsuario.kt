@@ -13,18 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
@@ -75,8 +68,7 @@ fun PerfilScreen(
     onNavigateToChats: () -> Unit,
     onNavigateToCategoryMenu: () -> Unit = {},
     requestedSection: String? = null,
-    onRequestedSectionConsumed: () -> Unit = {},
-    onSignOut: () -> Unit = {}
+    onRequestedSectionConsumed: () -> Unit = {}
 ) {
     val fallbackName = sessionUserName.takeIf { it.isNotBlank() }
     val fallbackEmail = sessionUserEmail.takeIf { it.isNotBlank() }
@@ -255,29 +247,6 @@ fun PerfilScreen(
                     )
                 }
 
-                if (isAuthenticated) {
-                    item {
-                        OutlinedButton(
-                            onClick = onSignOut,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = horizontalPad)
-                                .testTag("profile_sign_out_button"),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = Color(0xFFB00020)
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                                contentDescription = null
-                            )
-                            androidx.compose.foundation.layout.Spacer(
-                                modifier = Modifier.width(8.dp)
-                            )
-                            Text("Cerrar sesión")
-                        }
-                    }
-                }
 
                 if (!isAuthenticated) {
                     item {
