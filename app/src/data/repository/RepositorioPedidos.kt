@@ -360,6 +360,7 @@ private fun mapOrderFromJsonMap(map: Map<*, *>, fallbackUserId: String): Order? 
         total = total,
         itemCount = itemCount,
         status = firstOrderString(map, "status").ifBlank { "confirmado" },
+        paymentStatus = firstOrderString(map, "paymentStatus", "payment_status"),
         itemsSummary = summary,
         items = parsedItems,
         createdAt = firstOrderString(map, "createdAt", "created_at").ifBlank { null }
