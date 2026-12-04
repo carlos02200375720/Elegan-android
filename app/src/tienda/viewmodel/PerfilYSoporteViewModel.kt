@@ -31,8 +31,12 @@ class PerfilYSoporteViewModel(
     private val _sessionUser = MutableStateFlow<AuthUser?>(repository.currentSessionUser())
     private val _hasOlderMessages = MutableStateFlow(false)
     private val _loadingOlderMessages = MutableStateFlow(false)
+    private val _messagesLoadError = MutableStateFlow<String?>(null)
+    private val _olderMessagesError = MutableStateFlow<String?>(null)
     val hasOlderMessages: StateFlow<Boolean> = _hasOlderMessages.asStateFlow()
     val isLoadingOlderMessages: StateFlow<Boolean> = _loadingOlderMessages.asStateFlow()
+    val messagesLoadError: StateFlow<String?> = _messagesLoadError.asStateFlow()
+    val olderMessagesError: StateFlow<String?> = _olderMessagesError.asStateFlow()
     private var pendingSupportMessageFingerprint: String? = null
     private var pendingSupportMessageId: String? = null
     private var pendingSupportUploadedMediaUrl: String? = null
@@ -65,6 +69,8 @@ class PerfilYSoporteViewModel(
         _sessionUser.value = null
         _hasOlderMessages.value = false
         _loadingOlderMessages.value = false
+        _messagesLoadError.value = null
+        _olderMessagesError.value = null
         pendingSupportMessageFingerprint = null
         pendingSupportMessageId = null
         pendingSupportUploadedMediaUrl = null
@@ -90,12 +96,16 @@ class PerfilYSoporteViewModel(
 
     fun refreshMessages() {
         viewModelScope.launch {
+            _messagesLoadError.value = null
             try {
                 repository.refreshMessages()
                 _hasOlderMessages.value = repository.hasOlderMessages()
+                _messagesLoadError.value = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                _messagesLoadError.value =
+                    "No se pudieron cargar tus mensajes. Comprueba tu conexión e inténtalo de nuevo."
                 MonitorErrores.registrarError(
                     "EleganSoporte",
                     "Error al sincronizar mensajes: ${e.message}",
@@ -109,12 +119,16 @@ class PerfilYSoporteViewModel(
         if (_loadingOlderMessages.value || !_hasOlderMessages.value) return
         viewModelScope.launch {
             _loadingOlderMessages.value = true
+            _olderMessagesError.value = null
             try {
                 repository.loadOlderMessages()
                 _hasOlderMessages.value = repository.hasOlderMessages()
+                _olderMessagesError.value = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                _olderMessagesError.value =
+                    "No se pudieron cargar los mensajes anteriores. Comprueba tu conexión e inténtalo de nuevo."
                 MonitorErrores.registrarError(
                     "EleganSoporte",
                     "No se pudieron cargar mensajes anteriores: ${e.message}",
