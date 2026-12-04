@@ -76,6 +76,7 @@ internal fun SeccionPedidosPerfil(
     ordersError: String? = null,
     onRetryOrders: () -> Unit = {},
     isLoadingOlderOrders: Boolean = false,
+    olderOrdersError: String? = null,
     onLoadOlderOrders: () -> Unit = {},
     onRetryPaymentProof: (String, Uri, (Result<Unit>) -> Unit) -> Unit = { _, _, result -> result(Result.failure(IllegalStateException("Acción no disponible"))) }
 ) {
@@ -199,16 +200,24 @@ internal fun SeccionPedidosPerfil(
                     }
                 )
             }
-            if (hasMoreOrders || isLoadingOlderOrders) {
+            if (!olderOrdersError.isNullOrBlank()) {
+                Text(
+                    text = olderOrdersError,
+                    color = Color(0xFFC62828),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth().testTag("older_orders_error")
+                )
+            }
+            if (hasMoreOrders || isLoadingOlderOrders || !olderOrdersError.isNullOrBlank()) {
                 TextButton(
                     onClick = onLoadOlderOrders,
                     enabled = !isLoadingOlderOrders,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("retry_older_orders")
                 ) {
                     if (isLoadingOlderOrders) {
                         CircularProgressIndicator()
                     } else {
-                        Text("Cargar pedidos anteriores")
+                        Text(if (olderOrdersError.isNullOrBlank()) "Cargar pedidos anteriores" else "Reintentar pedidos anteriores")
                     }
                 }
             }
