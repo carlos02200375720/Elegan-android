@@ -11,9 +11,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         PendingVisitorShareEntity::class,
         PendingLearningEventEntity::class,
-        FailedLearningEventEntity::class,
-        ProductEntity::class,
-        ProductRemoteKeyEntity::class
+        FailedLearningEventEntity::class
     ],
     version = EleganDatabase.SCHEMA_VERSION,
     exportSchema = true
@@ -21,12 +19,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 internal abstract class EleganDatabase : RoomDatabase() {
     abstract fun pendingVisitorShareDao(): PendingVisitorShareDao
     abstract fun pendingLearningEventDao(): PendingLearningEventDao
-    abstract fun productDao(): ProductDao
-    abstract fun productRemoteKeyDao(): ProductRemoteKeyDao
 
     companion object {
         const val DATABASE_NAME = "elegan_local.db"
-        const val SCHEMA_VERSION = 7
+        const val SCHEMA_VERSION = 8
 
         /**
          * Migración explícita v1 -> v2: crea las tablas locales para el catálogo persistente
@@ -157,11 +153,22 @@ internal abstract class EleganDatabase : RoomDatabase() {
         }
 
         /**
-         * Registro explícito de migraciones para evolucionar el esquema sin destruir datos locales
-         * (especialmente la cola pendiente en `pending_visitor_shares`).
+         * Elimina las tablas heredadas del catálogo local: el backend es la única fuente
+         * de productos y Room conserva únicamente colas operativas pendientes.
+         */
+        val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS product_remote_keys")
+                db.execSQL("DROP TABLE IF EXISTS cached_products")
+            }
+        }
+
+        /**
+         * Registro explícito de migraciones preservando las colas locales operativas.
          */
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
-            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
+            MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8
         )
 
         @Volatile

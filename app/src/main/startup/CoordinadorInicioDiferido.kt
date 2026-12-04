@@ -54,7 +54,7 @@ object CoordinadorInicioDiferido {
 
     /**
      * Ejecuta de forma segura e idempotente la cadena diferida en App Startup:
-     * `ClienteHttpInitializer -> SentryInitializer -> BaseDatosLocalInitializer -> SincronizacionCatalogoInitializer`.
+     * `ClienteHttpInitializer -> SentryInitializer -> BaseDatosLocalInitializer -> ColaEventosAprendizajeInitializer`.
      */
     fun inicializarComponentesDiferidosAhora(context: Context): EstadoBaseDatosLocal {
         val appContext = context.applicationContext

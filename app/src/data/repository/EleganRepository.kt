@@ -21,7 +21,6 @@ import com.example.data.model.SupportMessage
 import com.example.data.model.UserProfile
 import com.example.data.remote.AuthUser
 import com.example.data.remote.MobileSession
-import com.example.data.work.ProgramadorSincronizacionProductos
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -134,15 +133,6 @@ class EleganRepository internal constructor(
     suspend fun refreshProductsResult(): ResultWrapper<List<Product>> = catalogoRepo.refreshProductsResult()
 
     suspend fun refreshProducts(): List<Product> = catalogoRepo.refreshProducts()
-
-    fun scheduleBackgroundCatalogSync(force: Boolean = false): Boolean =
-        ProgramadorSincronizacionProductos.solicitarSincronizacionInmediata(
-            context = appContext,
-            forceReplace = force
-        )
-
-    fun observeBackgroundCatalogSync(): Flow<Boolean> =
-        ProgramadorSincronizacionProductos.observarSincronizacionActiva(appContext)
 
     /** Descarga el catálogo publicado desde el backend como modelos inmutables [Product]. */
     suspend fun fetchPublishedProducts(): List<Product> = catalogoRepo.fetchProductsFromBackend()

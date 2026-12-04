@@ -222,7 +222,6 @@ class CatalogoViewModel(
         if (enablePaging) {
             homePagingRefreshTrigger.value += 1L
             catalogPagingRefreshTrigger.value += 1L
-            repository.scheduleBackgroundCatalogSync(force = false)
         } else {
             viewModelScope.launch {
                 repository.refreshProducts()

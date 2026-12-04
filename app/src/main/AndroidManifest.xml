@@ -48,7 +48,7 @@
                 android:name="androidx.work.WorkManagerInitializer"
                 android:value="androidx.startup"
                 tools:node="remove" />
-            <!-- SentryInitializer, BaseDatosLocalInitializer y SincronizacionCatalogoInitializer se inicializan
+            <!-- SentryInitializer, BaseDatosLocalInitializer y ColaEventosAprendizajeInitializer se inicializan
                  de forma diferida tras el primer frame mediante AppInitializer.initializeComponent(...) -->
         </provider>
 
