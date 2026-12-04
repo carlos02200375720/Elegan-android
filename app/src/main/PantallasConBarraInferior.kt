@@ -524,8 +524,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                 onNavigateToChats = { onNavigateTo(RutaApp.Chats) },
                 onNavigateToCategoryMenu = { onNavigateTo(RutaApp.Categoria) },
                 requestedSection = requestedProfileSection(),
-                onRequestedSectionConsumed = onProfileSectionConsumed,
-                onSignOut = onSignOut
+                onRequestedSectionConsumed = onProfileSectionConsumed
             )
         }
     }
