@@ -55,6 +55,13 @@ class InteraccionesViewModel(
         }
         .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
 
+    val savedProductsLoadState = repository.observeSavedProductsLoadState()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = com.example.data.repository.EstadoCargaGuardados()
+        )
+
     val likedPublicationIds: StateFlow<Set<String>> = repository.observeLikedPublicationIds()
         .catch { error ->
             MonitorErrores.registrarError("EleganInteracciones", "No se pudieron cargar los likes de publicaciones.", error)
@@ -184,6 +191,18 @@ class InteraccionesViewModel(
                     "No se pudieron sincronizar los conteos de las publicaciones visibles.",
                     e
                 )
+            }
+        }
+    }
+
+    fun refreshSavedProducts() {
+        viewModelScope.launch {
+            try {
+                repository.refreshSavedProducts()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                MonitorErrores.registrarError("EleganInteracciones", "No se pudieron sincronizar los guardados.", e)
             }
         }
     }
