@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import com.example.data.model.AnnouncementDestination
 import com.example.data.model.CategoryItem
 import com.example.data.model.Product
+import com.example.data.model.Order
 import com.example.data.model.announcementDestination
 import com.example.data.model.toAnnouncement
 import com.example.data.model.toProduct
@@ -24,6 +25,7 @@ import com.example.ui.CatalogoScreen
 import com.example.ui.ChatsScreen
 import com.example.ui.InicioScreen
 import com.example.ui.PerfilScreen
+import com.example.ui.SeccionPedidosPerfil
 import com.example.ui.ProductoScreen
 import com.example.ui.auth.VentanaEmergenteRegistro
 import com.example.ui.theme.EleganTheme
@@ -300,6 +302,27 @@ class PruebasInteraccionInvitadoRegistroTest {
         composeTestRule.onNodeWithTag("profile_load_error").assertIsDisplayed()
         composeTestRule.onNodeWithText("No hay conexión con el servidor.").assertIsDisplayed()
         composeTestRule.onNodeWithText("Reintentar").performClick()
+        assertEquals(1, retryCount)
+    }
+
+    @Test
+    fun `older orders error is visible and retry requests another page`() {
+        var retryCount = 0
+
+        composeTestRule.setContent {
+            EleganTheme {
+                SeccionPedidosPerfil(
+                    orders = listOf(Order(id = "order-001", status = "confirmed")),
+                    hasMoreOrders = true,
+                    olderOrdersError = "No se pudo cargar la página siguiente.",
+                    onLoadOlderOrders = { retryCount++ }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("older_orders_error").assertIsDisplayed()
+        composeTestRule.onNodeWithText("No se pudo cargar la página siguiente.").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("retry_older_orders").performClick()
         assertEquals(1, retryCount)
     }
 
