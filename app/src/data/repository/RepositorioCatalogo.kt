@@ -21,9 +21,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -79,40 +76,6 @@ internal class RepositorioCatalogo(
         val safeMaxSize = maxSize.coerceAtLeast(minAllowedMaxSize)
         val cleanCategory = category?.trim()?.takeIf { it.isNotBlank() }
         val cleanQuery = query?.trim()?.takeIf { it.isNotBlank() }
-
-        return Pager(
-                config = PagingConfig(
-                    pageSize = safePageSize,
-                    prefetchDistance = safePrefetch,
-                    initialLoadSize = safePageSize,
-                    maxSize = safeMaxSize,
-                    enablePlaceholders = false
-                ),
-                remoteMediator = ProductosRemoteMediator(
-                    databaseProvider = dbProvider,
-                    fetchPage = { page, limit, cat, q, stockOnly ->
-                        fetchProductsPage(
-                            page = page,
-                            limit = limit,
-                            category = cat,
-                            query = q,
-                            inStockOnly = stockOnly
-                        )
-                    },
-                    category = cleanCategory,
-                    query = cleanQuery,
-                    inStockOnly = inStockOnly,
-                    onPageSynced = ::registrarPaginaEnCacheAcotada
-                ),
-                pagingSourceFactory = {
-                    dbProvider().productDao().pagingSource(
-                        categoryId = cleanCategory,
-                        queryPattern = queryPattern,
-                        inStockOnly = inStockOnly
-                    )
-                }
-            ).flow.map { pagingData -> pagingData.map { entity -> entity.toDomain() } }
-        }
 
         return Pager(
             config = PagingConfig(
