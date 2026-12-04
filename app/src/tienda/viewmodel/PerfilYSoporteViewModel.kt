@@ -33,10 +33,12 @@ class PerfilYSoporteViewModel(
     private val _loadingOlderMessages = MutableStateFlow(false)
     private val _messagesLoadError = MutableStateFlow<String?>(null)
     private val _olderMessagesError = MutableStateFlow<String?>(null)
+    private val _sendMessageError = MutableStateFlow<String?>(null)
     val hasOlderMessages: StateFlow<Boolean> = _hasOlderMessages.asStateFlow()
     val isLoadingOlderMessages: StateFlow<Boolean> = _loadingOlderMessages.asStateFlow()
     val messagesLoadError: StateFlow<String?> = _messagesLoadError.asStateFlow()
     val olderMessagesError: StateFlow<String?> = _olderMessagesError.asStateFlow()
+    val sendMessageError: StateFlow<String?> = _sendMessageError.asStateFlow()
     private var pendingSupportMessageFingerprint: String? = null
     private var pendingSupportMessageId: String? = null
     private var pendingSupportUploadedMediaUrl: String? = null
@@ -71,6 +73,7 @@ class PerfilYSoporteViewModel(
         _loadingOlderMessages.value = false
         _messagesLoadError.value = null
         _olderMessagesError.value = null
+        _sendMessageError.value = null
         pendingSupportMessageFingerprint = null
         pendingSupportMessageId = null
         pendingSupportUploadedMediaUrl = null
@@ -159,6 +162,7 @@ class PerfilYSoporteViewModel(
         val clientMessageId = pendingSupportMessageId.orEmpty()
         viewModelScope.launch {
             var sent = false
+            _sendMessageError.value = null
             try {
                 var resolvedMediaUrl = mediaUri.trim()
                 if (resolvedMediaUrl.startsWith("http://", ignoreCase = true)) {
@@ -190,12 +194,16 @@ class PerfilYSoporteViewModel(
                     text, resolvedMediaUrl, mediaType, viewModelScope, clientMessageId
                 )
                 sent = true
+                _sendMessageError.value = null
                 pendingSupportMessageFingerprint = null
                 pendingSupportMessageId = null
                 pendingSupportUploadedMediaUrl = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                _sendMessageError.value =
+                    e.message?.takeIf { it.isNotBlank() }
+                        ?: "No se pudo enviar el mensaje. Inténtalo de nuevo."
                 MonitorErrores.registrarError("EleganSoporte", "Error al enviar mensaje: ${e.message}", e)
             } finally {
                 onResult(sent)
