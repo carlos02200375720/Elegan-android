@@ -49,7 +49,10 @@ fun ChatsScreen(
     messages: List<SupportMessage>,
     hasOlderMessages: Boolean = false,
     isLoadingOlderMessages: Boolean = false,
+    olderMessagesError: String? = null,
     onLoadOlderMessages: () -> Unit = {},
+    messagesLoadError: String? = null,
+    onRetryMessages: () -> Unit = {},
     cartItemCount: Long = 0L,
     isAuthenticated: Boolean = true,
     onRequireAuth: (String, () -> Unit) -> Unit = { _, action -> action() },
@@ -194,20 +197,44 @@ fun ChatsScreen(
                         maxBubbleWidth = maxBubbleWidth
                     )
                 }
-                if (hasOlderMessages || isLoadingOlderMessages) {
-                    item(key = "load_older_support_messages") {
-                        TextButton(
-                            onClick = onLoadOlderMessages,
-                            enabled = !isLoadingOlderMessages,
-                            modifier = Modifier.fillMaxWidth()
+                if (isAuthenticated && !messagesLoadError.isNullOrBlank()) {
+                    item(key = "messages_load_error") {
+                        androidx.compose.foundation.layout.Column(
+                            modifier = Modifier.fillMaxWidth().testTag("messages_load_error"),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(
-                                if (isLoadingOlderMessages) {
-                                    "Cargando mensajes anteriores..."
-                                } else {
-                                    "Cargar mensajes anteriores"
-                                }
-                            )
+                            Text(messagesLoadError)
+                            TextButton(onClick = onRetryMessages) {
+                                Text("Reintentar mensajes")
+                            }
+                        }
+                    }
+                }
+                if (hasOlderMessages || isLoadingOlderMessages || !olderMessagesError.isNullOrBlank()) {
+                    item(key = "load_older_support_messages") {
+                        androidx.compose.foundation.layout.Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            if (!olderMessagesError.isNullOrBlank()) {
+                                Text(
+                                    olderMessagesError,
+                                    modifier = Modifier.testTag("older_messages_error")
+                                )
+                            }
+                            TextButton(
+                                onClick = onLoadOlderMessages,
+                                enabled = !isLoadingOlderMessages,
+                                modifier = Modifier.fillMaxWidth().testTag("retry_older_messages")
+                            ) {
+                                Text(
+                                    when {
+                                        isLoadingOlderMessages -> "Cargando mensajes anteriores..."
+                                        !olderMessagesError.isNullOrBlank() -> "Reintentar mensajes anteriores"
+                                        else -> "Cargar mensajes anteriores"
+                                    }
+                                )
+                            }
                         }
                     }
                 }
