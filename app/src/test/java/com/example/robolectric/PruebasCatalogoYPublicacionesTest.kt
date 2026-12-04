@@ -430,6 +430,38 @@ class PruebasCatalogoYPublicacionesTest {
     }
 
     @Test
+    fun `test saved products exposes backend failure separately from an empty collection and retry clears error`() = runBlocking {
+        val context = obtenerContextoPrueba()
+        var shouldFail = true
+        val fakeApi = object : StubEleganAuthApi() {
+            override suspend fun getSaved(authorization: String): Map<String, Any?> {
+                if (shouldFail) throw IllegalStateException("HTTP 503")
+                return mapOf("items" to emptyList<Any>(), "productIds" to emptyList<String>())
+            }
+        }
+        val repo = RepositorioGuardadosYLikes(
+            appContext = context,
+            statsRepo = RepositorioEstadisticasPublicaciones(),
+            apiProvider = { fakeApi },
+            tokenProvider = { "valid_backend_token" }
+        )
+
+        repo.refreshSavedProducts()
+        val failedState = repo.observeSavedProductsLoadState().first()
+        assertFalse(failedState.isLoading)
+        assertTrue(failedState.hasLoaded)
+        assertTrue("El error HTTP no debe confundirse con una colección vacía", !failedState.error.isNullOrBlank())
+
+        shouldFail = false
+        repo.refreshSavedProducts()
+        val successState = repo.observeSavedProductsLoadState().first()
+        assertFalse(successState.isLoading)
+        assertTrue(successState.hasLoaded)
+        assertEquals(null, successState.error)
+        assertTrue(repo.observeSavedProducts().first().isEmpty())
+    }
+
+    @Test
     fun `test setProductSaved reverts state and throws when backend request fails and syncs global count on success`() = runBlocking {
         val context = obtenerContextoPrueba()
         val statsRepo = RepositorioEstadisticasPublicaciones()
