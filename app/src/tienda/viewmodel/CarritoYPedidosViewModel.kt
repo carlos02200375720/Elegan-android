@@ -181,6 +181,7 @@ class CarritoYPedidosViewModel(
                 when (val result = repository.refreshOrdersResult()) {
                     is com.example.data.error.ResultWrapper.Success -> {
                         _ordersError.value = null
+                        _olderOrdersError.value = null
                         _hasMoreOrders.value = repository.hasMoreOrders()
                     }
                     is com.example.data.error.ResultWrapper.Error -> {
@@ -216,8 +217,8 @@ class CarritoYPedidosViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _olderOrdersError.value = e.message?.takeIf { it.isNotBlank() }
-                    ?: "No se pudieron cargar los pedidos anteriores. Inténtalo de nuevo."
+                _olderOrdersError.value =
+                    "No se pudieron cargar los pedidos anteriores. Comprueba tu conexión e inténtalo de nuevo."
                 MonitorErrores.registrarAdvertencia(
                     tag = "EleganPedidos",
                     mensaje = "No se pudieron cargar pedidos anteriores.",
