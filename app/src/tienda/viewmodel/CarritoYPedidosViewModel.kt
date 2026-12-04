@@ -90,6 +90,9 @@ class CarritoYPedidosViewModel(
     private val _ordersError = MutableStateFlow<String?>(null)
     val ordersError: StateFlow<String?> = _ordersError.asStateFlow()
 
+    private val _olderOrdersError = MutableStateFlow<String?>(null)
+    val olderOrdersError: StateFlow<String?> = _olderOrdersError.asStateFlow()
+
     private val _isLoadingOrders = MutableStateFlow(false)
     val isLoadingOrders: StateFlow<Boolean> = _isLoadingOrders.asStateFlow()
 
@@ -206,12 +209,15 @@ class CarritoYPedidosViewModel(
         if (_isLoadingOlderOrders.value || !_hasMoreOrders.value) return
         viewModelScope.launch {
             _isLoadingOlderOrders.value = true
+            _olderOrdersError.value = null
             try {
                 repository.loadOlderOrders()
                 _hasMoreOrders.value = repository.hasMoreOrders()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                _olderOrdersError.value = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudieron cargar los pedidos anteriores. Inténtalo de nuevo."
                 MonitorErrores.registrarAdvertencia(
                     tag = "EleganPedidos",
                     mensaje = "No se pudieron cargar pedidos anteriores.",
