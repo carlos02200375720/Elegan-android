@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
@@ -46,6 +48,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun PerfilScreen(
     userProfile: UserProfile?,
+    profileLoadError: String? = null,
+    onRetryProfile: () -> Unit = {},
     orders: List<Order>,
     hasMoreOrders: Boolean = false,
     isLoadingOrders: Boolean = false,
@@ -147,6 +151,32 @@ fun PerfilScreen(
                             ?: if (isAuthenticated) "" else "Explora libremente · Crea tu cuenta al interactuar",
                         isCompact = isCompact
                     )
+                }
+
+                if (isAuthenticated && !profileLoadError.isNullOrBlank()) {
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 680.dp)
+                                .padding(horizontal = horizontalPad)
+                                .testTag("profile_load_error"),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF4E5)),
+                            shape = RoundedCornerShape(12.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("No se pudo actualizar tu perfil")
+                                Text(profileLoadError)
+                                Button(onClick = onRetryProfile) {
+                                    Text("Reintentar")
+                                }
+                            }
+                        }
+                    }
                 }
 
                 item {
