@@ -274,6 +274,68 @@ class PruebasResultWrapperErroresTest {
     }
 
     @Test
+    fun `fallo al paginar pedidos conserva la lista y permite reintentar`() = runBlocking {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        var failOlderPage = true
+        val ordersApi = object : BaseFakeEleganAuthApi() {
+            override suspend fun getOrders(
+                authorization: String,
+                limit: Int,
+                cursor: String?
+            ): Map<String, Any?> {
+                if (cursor == "cursor_older" && failOlderPage) {
+                    throw SocketTimeoutException("Timeout older orders")
+                }
+                return if (cursor == null) {
+                    mapOf(
+                        "items" to listOf(mapOf("id" to "order_recent", "total" to 1000, "status" to "confirmed")),
+                        "hasMore" to true,
+                        "nextCursor" to "cursor_older"
+                    )
+                } else {
+                    mapOf(
+                        "items" to listOf(mapOf("id" to "order_older", "total" to 900, "status" to "confirmed")),
+                        "hasMore" to false,
+                        "nextCursor" to null
+                    )
+                }
+            }
+        }
+        val carritoRepo = RepositorioCarrito(
+            appContext = context,
+            apiProvider = { ordersApi },
+            tokenProvider = { "valid_jwt_token" }
+        )
+        val pedidosRepo = RepositorioPedidos(
+            appContext = context,
+            carritoRepo = carritoRepo,
+            apiProvider = { ordersApi },
+            tokenProvider = { "valid_jwt_token" }
+        )
+
+        pedidosRepo.refreshOrdersResult()
+        assertTrue(pedidosRepo.hasMoreOrders())
+
+        var failed = false
+        try {
+            pedidosRepo.loadOlderOrders()
+        } catch (_: SocketTimeoutException) {
+            failed = true
+        }
+        assertTrue("El timeout de la página adicional debe propagarse al ViewModel", failed)
+        assertEquals(listOf("order_recent"), pedidosRepo.observeOrders().first().map { it.id })
+        assertTrue("Un fallo no debe consumir el cursor", pedidosRepo.hasMoreOrders())
+
+        failOlderPage = false
+        pedidosRepo.loadOlderOrders()
+        assertEquals(
+            listOf("order_recent", "order_older"),
+            pedidosRepo.observeOrders().first().map { it.id }
+        )
+        assertTrue(!pedidosRepo.hasMoreOrders())
+    }
+
+    @Test
     fun `repositorio pedidos y mapeador traducen HTTP 409 INSUFFICIENT_STOCK con mensaje claro y clasificacion de negocio`() = runBlocking {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         var currentErrorBody = """{"detail":"INSUFFICIENT_STOCK"}"""
