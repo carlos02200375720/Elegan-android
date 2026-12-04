@@ -87,6 +87,12 @@ class CarritoYPedidosViewModel(
     private val _hasMoreOrders = MutableStateFlow(false)
     val hasMoreOrders: StateFlow<Boolean> = _hasMoreOrders.asStateFlow()
 
+    private val _ordersError = MutableStateFlow<String?>(null)
+    val ordersError: StateFlow<String?> = _ordersError.asStateFlow()
+
+    private val _isLoadingOrders = MutableStateFlow(false)
+    val isLoadingOrders: StateFlow<Boolean> = _isLoadingOrders.asStateFlow()
+
     private val _isLoadingOlderOrders = MutableStateFlow(false)
     val isLoadingOlderOrders: StateFlow<Boolean> = _isLoadingOlderOrders.asStateFlow()
 
@@ -165,14 +171,33 @@ class CarritoYPedidosViewModel(
     }
 
     fun refreshOrders() {
+        if (_isLoadingOrders.value) return
         viewModelScope.launch {
+            _isLoadingOrders.value = true
             try {
-                repository.refreshOrders()
-                _hasMoreOrders.value = repository.hasMoreOrders()
+                when (val result = repository.refreshOrdersResult()) {
+                    is com.example.data.error.ResultWrapper.Success -> {
+                        _ordersError.value = null
+                        _hasMoreOrders.value = repository.hasMoreOrders()
+                    }
+                    is com.example.data.error.ResultWrapper.Error -> {
+                        _ordersError.value = result.error.userMessage
+                        MonitorErrores.registrarError(
+                            "EleganPedidos",
+                            "Error al sincronizar las órdenes.",
+                            result.error.cause ?: IllegalStateException(result.error.userMessage)
+                        )
+                    }
+                    com.example.data.error.ResultWrapper.Loading -> Unit
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                _ordersError.value = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudieron cargar tus pedidos. Inténtalo de nuevo."
                 MonitorErrores.registrarError("EleganPedidos", "Error al sincronizar las órdenes.", e)
+            } finally {
+                _isLoadingOrders.value = false
             }
         }
     }
