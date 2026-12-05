@@ -187,24 +187,6 @@ internal class RepositorioMensajesSoporte(
         }
     }
 
-    private fun generarRespuestaSoporte(clean: String, mediaUrl: String): String {
-        val normalized = clean.lowercase()
-        return when {
-            clean.isEmpty() && mediaUrl.isNotEmpty() ->
-                "Hemos recibido tu archivo multimedia. Un asesor de Elegan lo revisará enseguida para ayudarte."
-            normalized.contains("envio") || normalized.contains("entrega") ->
-                "Gracias por tu consulta. Nuestro equipo de Elegan te ayudará con la información de entrega de tu pedido."
-            normalized.contains("talla") || normalized.contains("medida") ->
-                "Gracias por escribirnos. Nuestro equipo puede orientarte con las tallas y medidas disponibles."
-            normalized.contains("devolucion") || normalized.contains("cambio") ->
-                "Recibimos tu consulta sobre cambios o devoluciones. Un asesor de Elegan te dará seguimiento."
-            normalized.contains("descuento") || normalized.contains("promocion") ->
-                "Gracias por consultar nuestras promociones. Revisa los anuncios y ofertas vigentes en la tienda."
-            else ->
-                "Gracias por comunicarte con Elegan. Hemos recibido tu consulta y nuestro equipo te dará seguimiento."
-        }
-    }
-
     fun clearUserData() {
         messagesList.clear()
         messagesFlow.value = emptyList()

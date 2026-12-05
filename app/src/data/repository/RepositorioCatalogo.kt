@@ -106,8 +106,8 @@ internal class RepositorioCatalogo(
     }
 
     /**
-     * Feed personalizado por identidad. Deliberadamente no usa la tabla global de Room:
-     * una lista recomendada para un cliente nunca debe filtrarse a la sesión de otro cliente.
+     * Feed personalizado por identidad consultado directamente al backend para evitar mezclar
+     * recomendaciones entre sesiones distintas.
      */
     fun observePersonalizedPagedProducts(
         placement: String,

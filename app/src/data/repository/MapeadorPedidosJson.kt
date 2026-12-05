@@ -29,14 +29,6 @@ internal fun extractOrdersJson(response: Map<String, Any?>, fallbackUserId: Stri
     }
 }
 
-private fun extractSingleOrderJson(response: Map<String, Any?>, fallbackUserId: String): Order? {
-    val map = (response["order"] as? Map<*, *>)
-        ?: (response["item"] as? Map<*, *>)
-        ?: (response["data"] as? Map<*, *>)
-        ?: return null
-    return mapOrderFromJsonMap(map, fallbackUserId)
-}
-
 private fun mapOrderFromJsonMap(map: Map<*, *>, fallbackUserId: String): Order? {
     val id = firstOrderString(map, "id", "_id", "orderId", "order_id")
     if (id.isBlank()) return null

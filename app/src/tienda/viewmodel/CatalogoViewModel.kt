@@ -120,11 +120,11 @@ class CatalogoViewModel(
             _selectedCategory,
             debouncedSearchQuery,
             catalogPagingRefreshTrigger
-        ) { category, query, _ ->
-            category to query.ifBlank { null }
+        ) { category, query, trigger ->
+            Triple(category, query.ifBlank { null }, trigger)
         }
             .distinctUntilChanged()
-            .flatMapLatest { (category, query) ->
+            .flatMapLatest { (category, query, _) ->
                 flow {
                     emit(PagingData.empty())
                     emitAll(
@@ -229,9 +229,10 @@ class CatalogoViewModel(
         }
     }
 
-    fun refreshPersonalizedHomeFeed() = loadHomeRecommendations()
+    fun refreshPersonalizedHomeFeed() = loadHomeRecommendations(refreshPagedFeed = true)
 
-    fun refreshPersonalizedCatalogFeed() = loadCatalogRecommendations(_selectedCategory.value)
+    fun refreshPersonalizedCatalogFeed() =
+        loadCatalogRecommendations(_selectedCategory.value, refreshPagedCatalog = true)
 
     fun refreshAnnouncements() {
         viewModelScope.launch {
@@ -368,9 +369,11 @@ class CatalogoViewModel(
         }
     }
 
-    fun loadHomeRecommendations() {
+    fun loadHomeRecommendations(refreshPagedFeed: Boolean = false) {
         _homeRecommendedProducts.value = emptyList()
-        homePagingRefreshTrigger.value += 1L
+        if (refreshPagedFeed) {
+            homePagingRefreshTrigger.value += 1L
+        }
         val request = ++homeRecommendationRequest
         viewModelScope.launch {
             try {
@@ -439,9 +442,14 @@ class CatalogoViewModel(
         }
     }
 
-    fun loadCatalogRecommendations(category: String?) {
+    fun loadCatalogRecommendations(
+        category: String?,
+        refreshPagedCatalog: Boolean = false
+    ) {
         _catalogRecommendedProducts.value = emptyList()
-        catalogPagingRefreshTrigger.value += 1L
+        if (refreshPagedCatalog) {
+            catalogPagingRefreshTrigger.value += 1L
+        }
         val request = ++catalogRecommendationRequest
         viewModelScope.launch {
             try {

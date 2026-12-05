@@ -80,6 +80,7 @@ internal class RepositorioMedia(
 
     suspend fun uploadPaymentProof(orderId: String, mediaUri: Uri): String = withContext(Dispatchers.IO) {
         val token = MobileSession.token(appContext)
+            ?.takeIf { it.isNotBlank() && !it.startsWith("local_session_") }
             ?: throw IllegalStateException("Debes iniciar sesión para enviar el comprobante.")
         val resolver = appContext.contentResolver
         val detectedMime = resolver.getType(mediaUri)?.lowercase().orEmpty()

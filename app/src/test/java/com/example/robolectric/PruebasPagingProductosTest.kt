@@ -313,4 +313,101 @@ class PruebasPagingProductosTest {
             }
         )
     }
+
+    @Test
+    fun `refreshProducts recarga pagedCatalogProducts aunque no cambien categoria ni busqueda`() = runBlocking {
+        val context = obtenerContextoPrueba()
+        var version = 1
+        val requestsCount = java.util.concurrent.atomic.AtomicInteger(0)
+        val fakeApi = object : BaseFakeEleganAuthApi() {
+            override suspend fun personalizedProductsPage(
+                authorization: String?,
+                placement: String,
+                page: Int,
+                limit: Int,
+                category: String?,
+                query: String?,
+                visitorId: String?
+            ): Map<String, Any?> {
+                requestsCount.incrementAndGet()
+                return mapOf(
+                    "items" to listOf(
+                        mapOf(
+                            "id" to "prod_v$version",
+                            "name" to "Traje Versión $version",
+                            "categoryId" to (category ?: "trajes"),
+                            "price" to 5000.0,
+                            "inStock" to true
+                        )
+                    ),
+                    "pagination" to mapOf(
+                        "page" to page,
+                        "limit" to limit,
+                        "total" to 1,
+                        "hasMore" to false
+                    )
+                )
+            }
+        }
+
+        val catalogoRepo = RepositorioCatalogo(
+            apiProvider = { fakeApi },
+            visitorIdProvider = { "visitor-refresh-test" }
+        )
+        val statsRepo = RepositorioEstadisticasPublicaciones()
+        val carritoRepo = RepositorioCarrito(context)
+        val guardadosRepo = RepositorioGuardadosYLikes(
+            appContext = context,
+            statsRepo = statsRepo,
+            apiProvider = { fakeApi },
+            tokenProvider = { null }
+        )
+        val pedidosRepo = RepositorioPedidos(context, carritoRepo)
+        val mensajesRepo = RepositorioMensajesSoporte(context)
+        val repo = EleganRepository(
+            appContext = context,
+            catalogoRepo = catalogoRepo,
+            categoriasRepo = RepositorioCategorias(),
+            anunciosRepo = RepositorioAnuncios(),
+            mediaRepo = RepositorioMedia(context),
+            carritoRepo = carritoRepo,
+            estadisticasRepo = statsRepo,
+            guardadosYLikesRepo = guardadosRepo,
+            comentariosRepo = RepositorioComentarios(appContext = context, statsRepo = statsRepo),
+            pedidosRepo = pedidosRepo,
+            mensajesRepo = mensajesRepo,
+            perfilYCuentaRepo = RepositorioPerfilYCuenta(
+                appContext = context,
+                carritoRepo = carritoRepo,
+                guardadosYLikesRepo = guardadosRepo,
+                pedidosRepo = pedidosRepo,
+                mensajesRepo = mensajesRepo
+            )
+        )
+
+        val vm = CatalogoViewModel(
+            repository = repo,
+            autoLoad = false,
+            enablePaging = true,
+            computationDispatcher = Dispatchers.Unconfined,
+            searchDebounceMs = 0L
+        )
+
+        val initialSnapshot = vm.pagedCatalogProducts.asSnapshot()
+        assertEquals(listOf("prod_v1"), initialSnapshot.map { it.id })
+        val callsAfterInitial = requestsCount.get()
+
+        version = 2
+        vm.refreshProducts()
+        val deadline = System.currentTimeMillis() + 3_000L
+        var refreshedSnapshot: List<Product> = emptyList()
+        while (System.currentTimeMillis() < deadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            refreshedSnapshot = vm.pagedCatalogProducts.asSnapshot()
+            if (refreshedSnapshot.map { it.id } == listOf("prod_v2")) break
+            kotlinx.coroutines.delay(50L)
+        }
+        assertTrue(requestsCount.get() > callsAfterInitial)
+        assertEquals(listOf("prod_v2"), refreshedSnapshot.map { it.id })
+    }
 }

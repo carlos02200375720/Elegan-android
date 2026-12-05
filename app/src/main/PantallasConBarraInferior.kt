@@ -123,7 +123,6 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
 ) {
     composable<RutaApp.Inicio> {
         val context = LocalContext.current
-        val inStockProducts by catalogoViewModel.inStockProducts.collectAsStateWithLifecycle()
         val announcements by catalogoViewModel.announcements.collectAsStateWithLifecycle()
         val categories by catalogoViewModel.categories.collectAsStateWithLifecycle()
         val initialCategoriesResolved by catalogoViewModel.initialCategoriesResolved.collectAsStateWithLifecycle()
@@ -138,8 +137,14 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
         val publicationComments by interaccionesViewModel.publicationComments.collectAsStateWithLifecycle()
         val homeRecommendedProducts by catalogoViewModel.homeRecommendedProducts.collectAsStateWithLifecycle()
 
+        var lastHomeAuthIdentity by remember {
+            mutableStateOf(isAuthenticated to sessionUser?.effectiveId)
+        }
         LaunchedEffect(isAuthenticated, sessionUser?.effectiveId) {
-            catalogoViewModel.loadHomeRecommendations()
+            val currentIdentity = isAuthenticated to sessionUser?.effectiveId
+            val authIdentityChanged = lastHomeAuthIdentity != currentIdentity
+            lastHomeAuthIdentity = currentIdentity
+            catalogoViewModel.loadHomeRecommendations(refreshPagedFeed = authIdentityChanged)
         }
 
         val homeLifecycleOwner = LocalLifecycleOwner.current
@@ -195,7 +200,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
             }
         }
 
-        // Si ya existen productos guardados localmente en Room y la red está lenta, liberar tras 3.5s.
+        // Si ya existen productos cargados en memoria y el refresco tarda, liberar tras 3.5s.
         LaunchedEffect(loadedItemCount > 0, feedInitiallyReady) {
             if (loadedItemCount > 0 && !feedInitiallyReady && !allowCachedProductsBypass) {
                 delay(3_500L)
@@ -361,7 +366,6 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
     }
 
     composable<RutaApp.Catalogo> {
-        val inStockProducts by catalogoViewModel.inStockProducts.collectAsStateWithLifecycle()
         val categories by catalogoViewModel.categories.collectAsStateWithLifecycle()
         val categoryTitleById by catalogoViewModel.categoryTitleById.collectAsStateWithLifecycle()
         val selectedCategory by catalogoViewModel.selectedCategory.collectAsStateWithLifecycle()
@@ -371,8 +375,14 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
         val savedProductIds by interaccionesViewModel.savedProductIds.collectAsStateWithLifecycle()
         val catalogRecommendedProducts by catalogoViewModel.catalogRecommendedProducts.collectAsStateWithLifecycle()
 
+        var lastCatalogAuthState by remember { mutableStateOf(isAuthenticated) }
         LaunchedEffect(selectedCategory, isAuthenticated) {
-            catalogoViewModel.loadCatalogRecommendations(selectedCategory)
+            val authChanged = lastCatalogAuthState != isAuthenticated
+            lastCatalogAuthState = isAuthenticated
+            catalogoViewModel.loadCatalogRecommendations(
+                category = selectedCategory,
+                refreshPagedCatalog = authChanged
+            )
         }
 
         val catalogLifecycleOwner = LocalLifecycleOwner.current
@@ -453,7 +463,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                     catalogoViewModel.loadCatalogRecommendations(selectedCategory)
                 },
                 pagedProducts = pagedCatalogProducts,
-                isPagedProductsFresh = true,
+                isPagedProductsFresh = isCatalogPagingFreshProvider(),
                 searchQuery = searchQuery,
                 onSearchQueryChange = catalogoViewModel::setSearchQuery
             )

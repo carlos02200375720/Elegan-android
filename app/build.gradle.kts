@@ -114,7 +114,7 @@ dependencies {
   implementation(libs.androidx.work.runtime.ktx)
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.room.ktx)
-  implementation(libs.androidx.room.paging)
+  // implementation(libs.androidx.room.paging)
   implementation(libs.androidx.room.runtime)
   ksp(libs.androidx.room.compiler)
   implementation(libs.coil.compose)

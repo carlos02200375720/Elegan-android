@@ -72,8 +72,8 @@
     <string name="producto_panel_estimated_total">Total: %1$s</string>
     <string name="producto_recommended_title">Productos recomendados</string>
 
-    <!-- Catálogo sin conexión y sincronización en segundo plano -->
-    <string name="catalog_offline_banner_title">Mostrando catálogo guardado sin conexión</string>
+    <!-- Error de actualización y sincronización del catálogo -->
+    <string name="catalog_offline_banner_title">No se pudo actualizar el catálogo</string>
     <string name="catalog_offline_banner_retry">Reintentar</string>
     <string name="catalog_offline_banner_cd">Sin conexión a internet</string>
     <string name="catalog_background_syncing">Sincronizando catálogo…</string>
