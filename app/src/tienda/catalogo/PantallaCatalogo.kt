@@ -214,8 +214,14 @@ fun CatalogoScreen(
     } else {
         fallbackDisplayProducts
     }
-    val gridHeaderItemCount = remember(categories.isNotEmpty()) {
-        (if (categories.isNotEmpty()) 1 else 0) + 1
+    val gridHeaderItemCount = remember(
+        categories.isNotEmpty(),
+        recommendedProducts.isNotEmpty(),
+        activeSearchQuery.isBlank()
+    ) {
+        (if (categories.isNotEmpty()) 1 else 0) +
+            (if (recommendedProducts.isNotEmpty() && activeSearchQuery.isBlank()) 1 else 0) +
+            1
     }
 
     LaunchedEffect(gridState, pagedProducts, fallbackDisplayProducts, onVisibleProductsChanged) {
@@ -292,7 +298,7 @@ fun CatalogoScreen(
                 verticalArrangement = Arrangement.spacedBy(rowGap)
             ) {
                 if (categories.isNotEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    item(key = "catalog_categories", span = { GridItemSpan(maxLineSpan) }) {
                         CatalogoCategoryStoriesSection(
                             categories = categories,
                             selectedCategory = selectedCategory,
@@ -304,7 +310,7 @@ fun CatalogoScreen(
                 }
 
                 if (recommendedProducts.isNotEmpty() && activeSearchQuery.isBlank()) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    item(key = "catalog_recommendations", span = { GridItemSpan(maxLineSpan) }) {
                         CarruselProductosRecomendados(
                             recommendedProducts = recommendedProducts,
                             categories = categories,
@@ -341,7 +347,7 @@ fun CatalogoScreen(
                     if (products.isEmpty()) productsError else null
                 }
 
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "catalog_count_header", span = { GridItemSpan(maxLineSpan) }) {
                     val countText = when {
                         isInitialLoading -> "Cargando prendas..."
                         usePagedItems && appendState != null && !appendState.endOfPaginationReached ->
@@ -369,7 +375,7 @@ fun CatalogoScreen(
                 }
 
                 if (visibleCount == 0) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    item(key = "catalog_empty_state", span = { GridItemSpan(maxLineSpan) }) {
                         EstadoVacioCatalogo(
                             isCompact = isCompact,
                             isLoading = isInitialLoading,
@@ -394,7 +400,7 @@ fun CatalogoScreen(
                         !productsError.isNullOrBlank()
                     }
                     if (hasOfflineRefreshError) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
+                        item(key = "catalog_offline_banner", span = { GridItemSpan(maxLineSpan) }) {
                             BannerCatalogoSinConexion(
                                 onRetry = {
                                     pagedProducts?.refresh()
@@ -444,12 +450,12 @@ fun CatalogoScreen(
 
                     when (appendState) {
                         is LoadState.Loading -> {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
+                            item(key = "catalog_append_loading", span = { GridItemSpan(maxLineSpan) }) {
                                 IndicadorCargaSiguientePagina()
                             }
                         }
                         is LoadState.Error -> {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
+                            item(key = "catalog_append_error", span = { GridItemSpan(maxLineSpan) }) {
                                 ErrorCargaSiguientePagina(
                                     message = appendState.error.localizedMessage,
                                     onRetry = { pagedProducts.retry() }
@@ -458,7 +464,7 @@ fun CatalogoScreen(
                         }
                         is LoadState.NotLoading -> {
                             if (appendState.endOfPaginationReached && pagedProducts.itemCount > 0) {
-                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                item(key = "catalog_append_end", span = { GridItemSpan(maxLineSpan) }) {
                                     FinCatalogoPaginado()
                                 }
                             }

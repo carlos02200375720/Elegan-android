@@ -100,6 +100,11 @@ fun AppContent(
                     AccionRefrescoTiempoReal.PRODUCTOS -> {
                         catalogoViewModel.refreshProducts()
                         catalogoViewModel.refreshSelectedProduct()
+                        catalogoViewModel.loadHomeRecommendations(forceRefresh = true)
+                        catalogoViewModel.loadCatalogRecommendations(
+                            category = catalogoViewModel.selectedCategory.value,
+                            forceRefresh = true
+                        )
                     }
                     AccionRefrescoTiempoReal.CATEGORIAS -> catalogoViewModel.refreshCategories()
                     AccionRefrescoTiempoReal.ANUNCIOS -> catalogoViewModel.refreshAnnouncements()
@@ -310,6 +315,7 @@ fun AppContent(
                 }
             ) {
                 val handleSignOut: () -> Unit = {
+                    catalogoViewModel.clearPersonalizationCaches(resetInitialResolution = true)
                     if (isAuthenticated) {
                         perfilYSoporteViewModel.clearUserSessionData(
                             onCleared = { carritoYPedidosViewModel.clearOrderState() },

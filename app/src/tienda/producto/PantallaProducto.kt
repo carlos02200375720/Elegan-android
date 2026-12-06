@@ -170,7 +170,7 @@ fun ProductoScreen(
                     .fillMaxSize()
                     .testTag("producto_screen")
             ) {
-                item {
+                item(key = "product_gallery") {
                     VisorGaleriaProducto(
                         product = product,
                         mediaItems = mediaItems,
@@ -179,7 +179,7 @@ fun ProductoScreen(
                     )
                 }
 
-                item {
+                item(key = "product_details") {
                     BloqueDetalleProducto(
                         product = product,
                         commentCount = commentCount,
@@ -214,7 +214,7 @@ fun ProductoScreen(
                     }
                 }
 
-                item {
+                item(key = "product_guarantee") {
                     TarjetaGarantiaProducto(
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                     )

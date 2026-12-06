@@ -52,13 +52,16 @@ fun CarruselProductosRecomendados(
     if (recommendedProducts.isEmpty()) return
 
     val listState = rememberLazyListState()
-    val sentImpressions = remember(recommendedProducts) { mutableSetOf<String>() }
+    val recommendedIdsKey = remember(recommendedProducts) {
+        recommendedProducts.map { it.productId() }
+    }
+    val sentImpressions = remember(recommendedIdsKey) { mutableSetOf<String>() }
     var carouselOnScreen by remember { mutableStateOf(false) }
     val screenHeightPx = with(LocalDensity.current) {
         LocalConfiguration.current.screenHeightDp.dp.toPx()
     }
 
-    LaunchedEffect(listState, recommendedProducts, carouselOnScreen, onRecommendationImpression) {
+    LaunchedEffect(listState, recommendedIdsKey, carouselOnScreen, onRecommendationImpression) {
         snapshotFlow {
             if (!carouselOnScreen) emptyList()
             else listState.layoutInfo.visibleItemsInfo.mapNotNull { info ->

@@ -127,6 +127,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
         val categories by catalogoViewModel.categories.collectAsStateWithLifecycle()
         val initialCategoriesResolved by catalogoViewModel.initialCategoriesResolved.collectAsStateWithLifecycle()
         val initialAnnouncementsResolved by catalogoViewModel.initialAnnouncementsResolved.collectAsStateWithLifecycle()
+        val initialHomeRecommendationsResolved by catalogoViewModel.initialHomeRecommendationsResolved.collectAsStateWithLifecycle()
         val isLoadingProducts by catalogoViewModel.isLoadingProducts.collectAsStateWithLifecycle()
         val productsError by catalogoViewModel.productsError.collectAsStateWithLifecycle()
         val userProfile by perfilYSoporteViewModel.userProfile.collectAsStateWithLifecycle()
@@ -136,6 +137,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
         val likedPublicationIds by interaccionesViewModel.likedPublicationIds.collectAsStateWithLifecycle()
         val publicationComments by interaccionesViewModel.publicationComments.collectAsStateWithLifecycle()
         val homeRecommendedProducts by catalogoViewModel.homeRecommendedProducts.collectAsStateWithLifecycle()
+        val catalogRecommendedProducts by catalogoViewModel.catalogRecommendedProducts.collectAsStateWithLifecycle()
 
         var lastHomeAuthIdentity by remember {
             mutableStateOf(isAuthenticated to sessionUser?.effectiveId)
@@ -144,7 +146,23 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
             val currentIdentity = isAuthenticated to sessionUser?.effectiveId
             val authIdentityChanged = lastHomeAuthIdentity != currentIdentity
             lastHomeAuthIdentity = currentIdentity
-            catalogoViewModel.loadHomeRecommendations(refreshPagedFeed = authIdentityChanged)
+            if (authIdentityChanged) {
+                catalogoViewModel.clearPersonalizationCaches(resetInitialResolution = false)
+                catalogoViewModel.loadHomeRecommendations(
+                    refreshPagedFeed = true,
+                    forceRefresh = true
+                )
+                catalogoViewModel.loadCatalogRecommendations(
+                    category = null,
+                    refreshPagedCatalog = false,
+                    forceRefresh = true
+                )
+            } else {
+                catalogoViewModel.loadHomeRecommendations(
+                    refreshPagedFeed = false,
+                    forceRefresh = false
+                )
+            }
         }
 
         val homeLifecycleOwner = LocalLifecycleOwner.current
@@ -190,7 +208,9 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
             mediatorRefresh = mediatorRefresh,
             hasSeenRefreshLoading = hasSeenRefreshLoading
         )
-        val metadataReady = initialCategoriesResolved && initialAnnouncementsResolved
+        val metadataReady = initialCategoriesResolved &&
+            initialAnnouncementsResolved &&
+            initialHomeRecommendationsResolved
 
         // Si los productos ya terminaron de cargar, no demorar demasiado por anuncios o categorías lentas.
         LaunchedEffect(feedInitiallyReady, metadataReady) {
@@ -213,18 +233,25 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
 
         LaunchedEffect(readyToReleaseSplash) {
             if (!readyToReleaseSplash || hasReportedInicioReady) return@LaunchedEffect
-            val coverUrls = pagedFeedProducts.itemSnapshotList.items
+            val feedCoverUrls = pagedFeedProducts.itemSnapshotList.items
                 .asSequence()
                 .take(2)
                 .map { it.productImageUrl() }
                 .filter { it.isNotBlank() && !esUrlDeVideo(it) }
                 .distinct()
                 .toList()
-            if (coverUrls.isNotEmpty()) {
+            val recommendedThumbUrls = homeRecommendedProducts
+                .asSequence()
+                .take(3)
+                .map { it.productImageUrl() }
+                .filter { it.isNotBlank() && !esUrlDeVideo(it) }
+                .distinct()
+                .toList()
+            if (feedCoverUrls.isNotEmpty() || recommendedThumbUrls.isNotEmpty()) {
                 val imageLoader = context.imageLoader
                 withTimeoutOrNull(1_200L) {
                     coroutineScope {
-                        coverUrls.map { url ->
+                        val feedJobs = feedCoverUrls.map { url ->
                             async {
                                 runCatching {
                                     imageLoader.execute(
@@ -235,12 +262,43 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                                     )
                                 }
                             }
-                        }.awaitAll()
+                        }
+                        val recommendedJobs = recommendedThumbUrls.map { url ->
+                            async {
+                                runCatching {
+                                    imageLoader.execute(
+                                        ConfiguracionCacheImagenesCoil.peticionMiniaturaProducto(
+                                            context = context,
+                                            imageUrl = url
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                        (feedJobs + recommendedJobs).awaitAll()
                     }
                 }
             }
             hasReportedInicioReady = true
             onInicioListo()
+        }
+
+        LaunchedEffect(catalogRecommendedProducts) {
+            val imageLoader = context.imageLoader
+            catalogRecommendedProducts
+                .asSequence()
+                .take(3)
+                .map { it.productImageUrl() }
+                .filter { it.isNotBlank() && !esUrlDeVideo(it) }
+                .distinct()
+                .forEach { url ->
+                    imageLoader.enqueue(
+                        ConfiguracionCacheImagenesCoil.peticionMiniaturaProducto(
+                            context = context,
+                            imageUrl = url
+                        )
+                    )
+                }
         }
 
         val totalCartCount = totalCartCountProvider()
@@ -354,7 +412,7 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                 onRefreshProducts = {
                     pagedFeedProducts.refresh()
                     catalogoViewModel.refreshCategories()
-                    catalogoViewModel.loadHomeRecommendations()
+                    catalogoViewModel.loadHomeRecommendations(forceRefresh = true)
                 },
                 onVisibleProductsChanged = { ids ->
                     interaccionesViewModel.onVisibleProductsChanged(ids, placement = "home")
@@ -373,15 +431,23 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
         val isLoadingProducts by catalogoViewModel.isLoadingProducts.collectAsStateWithLifecycle()
         val productsError by catalogoViewModel.productsError.collectAsStateWithLifecycle()
         val savedProductIds by interaccionesViewModel.savedProductIds.collectAsStateWithLifecycle()
+        val sessionUser by perfilYSoporteViewModel.sessionUser.collectAsStateWithLifecycle()
         val catalogRecommendedProducts by catalogoViewModel.catalogRecommendedProducts.collectAsStateWithLifecycle()
 
-        var lastCatalogAuthState by remember { mutableStateOf(isAuthenticated) }
-        LaunchedEffect(selectedCategory, isAuthenticated) {
-            val authChanged = lastCatalogAuthState != isAuthenticated
-            lastCatalogAuthState = isAuthenticated
+        var lastCatalogAuthIdentity by remember {
+            mutableStateOf(isAuthenticated to sessionUser?.effectiveId)
+        }
+        LaunchedEffect(selectedCategory, isAuthenticated, sessionUser?.effectiveId) {
+            val currentIdentity = isAuthenticated to sessionUser?.effectiveId
+            val authChanged = lastCatalogAuthIdentity != currentIdentity
+            lastCatalogAuthIdentity = currentIdentity
+            if (authChanged) {
+                catalogoViewModel.clearPersonalizationCaches(resetInitialResolution = false)
+            }
             catalogoViewModel.loadCatalogRecommendations(
                 category = selectedCategory,
-                refreshPagedCatalog = authChanged
+                refreshPagedCatalog = authChanged,
+                forceRefresh = authChanged
             )
         }
 
@@ -460,7 +526,10 @@ internal fun NavGraphBuilder.registrarRutasConBarraInferior(
                 onRefreshProducts = {
                     pagedCatalogProducts.refresh()
                     catalogoViewModel.refreshCategories()
-                    catalogoViewModel.loadCatalogRecommendations(selectedCategory)
+                    catalogoViewModel.loadCatalogRecommendations(
+                        category = selectedCategory,
+                        forceRefresh = true
+                    )
                 },
                 pagedProducts = pagedCatalogProducts,
                 isPagedProductsFresh = isCatalogPagingFreshProvider(),

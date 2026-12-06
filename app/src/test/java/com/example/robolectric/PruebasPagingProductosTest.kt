@@ -410,4 +410,182 @@ class PruebasPagingProductosTest {
         assertTrue(requestsCount.get() > callsAfterInitial)
         assertEquals(listOf("prod_v2"), refreshedSnapshot.map { it.id })
     }
+
+    @Test
+    fun `recomendaciones se precargan al iniciar y no parpadean al refrescar ni al volver a productos`() = runBlocking {
+        val context = obtenerContextoPrueba()
+        val homeGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var blockNextHomeFetch = false
+        var failNextHomeFetch = false
+        val homeCalls = java.util.concurrent.atomic.AtomicInteger(0)
+        val catalogCalls = java.util.concurrent.atomic.AtomicInteger(0)
+        val detailCalls = java.util.concurrent.atomic.AtomicInteger(0)
+
+        val fakeApi = object : BaseFakeEleganAuthApi() {
+            override suspend fun recommendations(
+                authorization: String?,
+                placement: String,
+                category: String?,
+                limit: Int,
+                visitorId: String?
+            ): Map<String, Any?> {
+                return when (placement) {
+                    "home" -> {
+                        val callNum = homeCalls.incrementAndGet()
+                        if (blockNextHomeFetch) {
+                            homeGate.await()
+                        }
+                        if (failNextHomeFetch) {
+                            throw IOException("Error temporal de red")
+                        }
+                        mapOf("items" to listOf(productMap(callNum, categoryId = "trajes")))
+                    }
+                    "catalog" -> {
+                        val callNum = catalogCalls.incrementAndGet()
+                        mapOf("items" to listOf(productMap(100 + callNum, categoryId = category ?: "trajes")))
+                    }
+                    else -> mapOf("items" to emptyList<Map<String, Any?>>())
+                }
+            }
+
+            override suspend fun recommendedProducts(
+                productId: String,
+                authorization: String?,
+                visitorId: String?,
+                limit: Int
+            ): Map<String, Any?> {
+                detailCalls.incrementAndGet()
+                val recIndex = if (productId == "prod_A") 201 else 202
+                return mapOf("items" to listOf(productMap(recIndex, categoryId = "trajes")))
+            }
+        }
+
+        val catalogoRepo = RepositorioCatalogo(
+            apiProvider = { fakeApi },
+            visitorIdProvider = { "visitor-rec-test" }
+        )
+        val statsRepo = RepositorioEstadisticasPublicaciones()
+        val carritoRepo = RepositorioCarrito(context)
+        val guardadosRepo = RepositorioGuardadosYLikes(
+            appContext = context,
+            statsRepo = statsRepo,
+            apiProvider = { fakeApi },
+            tokenProvider = { null }
+        )
+        val pedidosRepo = RepositorioPedidos(context, carritoRepo)
+        val mensajesRepo = RepositorioMensajesSoporte(context)
+        val repo = EleganRepository(
+            appContext = context,
+            catalogoRepo = catalogoRepo,
+            categoriasRepo = RepositorioCategorias(),
+            anunciosRepo = RepositorioAnuncios(),
+            mediaRepo = RepositorioMedia(context),
+            carritoRepo = carritoRepo,
+            estadisticasRepo = statsRepo,
+            guardadosYLikesRepo = guardadosRepo,
+            comentariosRepo = RepositorioComentarios(appContext = context, statsRepo = statsRepo),
+            pedidosRepo = pedidosRepo,
+            mensajesRepo = mensajesRepo,
+            perfilYCuentaRepo = RepositorioPerfilYCuenta(
+                appContext = context,
+                carritoRepo = carritoRepo,
+                guardadosYLikesRepo = guardadosRepo,
+                pedidosRepo = pedidosRepo,
+                mensajesRepo = mensajesRepo
+            )
+        )
+
+        val vm = CatalogoViewModel(
+            repository = repo,
+            autoLoad = true,
+            enablePaging = false,
+            computationDispatcher = Dispatchers.Unconfined,
+            searchDebounceMs = 0L
+        )
+
+        val deadline = System.currentTimeMillis() + 3_000L
+        while (System.currentTimeMillis() < deadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            if (
+                vm.initialHomeRecommendationsResolved.value &&
+                vm.homeRecommendedProducts.value.isNotEmpty() &&
+                vm.catalogRecommendedProducts.value.isNotEmpty()
+            ) break
+            kotlinx.coroutines.delay(25L)
+        }
+
+        assertTrue(vm.initialHomeRecommendationsResolved.value)
+        assertEquals(listOf("prod_1"), vm.homeRecommendedProducts.value.map { it.id })
+        assertEquals(listOf("prod_101"), vm.catalogRecommendedProducts.value.map { it.id })
+        assertEquals(1, homeCalls.get())
+        assertEquals(1, catalogCalls.get())
+
+        // Re-entrar a Inicio o Catálogo sin forceRefresh no debe limpiar ni duplicar llamadas
+        vm.loadHomeRecommendations()
+        vm.loadCatalogRecommendations(null)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertEquals(listOf("prod_1"), vm.homeRecommendedProducts.value.map { it.id })
+        assertEquals(listOf("prod_101"), vm.catalogRecommendedProducts.value.map { it.id })
+        assertEquals(1, homeCalls.get())
+        assertEquals(1, catalogCalls.get())
+
+        // Refresco forzado en vuelo NUNCA debe vaciar los recomendados ya mostrados
+        blockNextHomeFetch = true
+        vm.loadHomeRecommendations(forceRefresh = true)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertEquals(listOf("prod_1"), vm.homeRecommendedProducts.value.map { it.id })
+
+        // Al completarse el refresco, reemplaza suavemente en su lugar
+        homeGate.complete(Unit)
+        val refreshDeadline = System.currentTimeMillis() + 3_000L
+        while (System.currentTimeMillis() < refreshDeadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            if (vm.homeRecommendedProducts.value.map { it.id } == listOf("prod_2")) break
+            kotlinx.coroutines.delay(25L)
+        }
+        assertEquals(listOf("prod_2"), vm.homeRecommendedProducts.value.map { it.id })
+
+        // Si falla un refresco en segundo plano, conserva los recomendados existentes sin parpadear
+        blockNextHomeFetch = false
+        failNextHomeFetch = true
+        vm.loadHomeRecommendations(forceRefresh = true)
+        val failDeadline = System.currentTimeMillis() + 1_500L
+        while (System.currentTimeMillis() < failDeadline && homeCalls.get() < 3) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            kotlinx.coroutines.delay(25L)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertEquals(listOf("prod_2"), vm.homeRecommendedProducts.value.map { it.id })
+
+        // selectProduct precarga y cachea recomendaciones de detalle; volver al producto A es instantáneo
+        val prodA = Product(id = "prod_A", name = "Producto A", inStock = true)
+        val prodB = Product(id = "prod_B", name = "Producto B", inStock = true)
+        vm.selectProduct(prodA)
+        val detailADeadline = System.currentTimeMillis() + 3_000L
+        while (System.currentTimeMillis() < detailADeadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            if (vm.recommendedProducts.value.map { it.id } == listOf("prod_201")) break
+            kotlinx.coroutines.delay(25L)
+        }
+        assertEquals(listOf("prod_201"), vm.recommendedProducts.value.map { it.id })
+        val callsAfterA = detailCalls.get()
+
+        vm.selectProduct(prodB)
+        val detailBDeadline = System.currentTimeMillis() + 3_000L
+        while (System.currentTimeMillis() < detailBDeadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            if (vm.recommendedProducts.value.map { it.id } == listOf("prod_202")) break
+            kotlinx.coroutines.delay(25L)
+        }
+        assertEquals(listOf("prod_202"), vm.recommendedProducts.value.map { it.id })
+        val callsAfterB = detailCalls.get()
+
+        // Volver a prodA debe restaurar inmediatamente desde caché sin vaciar ni llamar al servidor
+        vm.selectProduct(prodA)
+        assertEquals(listOf("prod_201"), vm.recommendedProducts.value.map { it.id })
+        vm.loadRecommendedProducts("prod_A")
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertEquals(callsAfterB, detailCalls.get())
+        assertTrue(callsAfterB > callsAfterA)
+    }
 }

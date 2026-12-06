@@ -9,6 +9,7 @@ import com.example.data.model.Announcement
 import com.example.data.model.AtribucionRecomendacion
 import com.example.data.model.CategoryItem
 import com.example.data.model.Product
+import com.example.data.model.productCategory
 import com.example.data.model.productId
 import com.example.data.model.productInStock
 import com.example.data.observability.MonitorErrores
@@ -59,6 +60,9 @@ class CatalogoViewModel(
     private val _recommendedProducts = MutableStateFlow<List<Product>>(emptyList())
     val recommendedProducts: StateFlow<List<Product>> = _recommendedProducts.asStateFlow()
     private var requestedRecommendationsFor: String = ""
+    private var inFlightDetailProductId: String? = null
+    private val detailRecommendationsCache =
+        LinkedHashMap<String, List<Product>>(MAX_DETAIL_RECOMMENDATION_CACHE, 0.75f, true)
 
     private val _homeRecommendedProducts = MutableStateFlow<List<Product>>(emptyList())
     val homeRecommendedProducts: StateFlow<List<Product>> = _homeRecommendedProducts.asStateFlow()
@@ -66,6 +70,11 @@ class CatalogoViewModel(
     val catalogRecommendedProducts: StateFlow<List<Product>> = _catalogRecommendedProducts.asStateFlow()
     private var homeRecommendationRequest = 0
     private var catalogRecommendationRequest = 0
+    private var homeRecommendationsLoaded = false
+    private var homeRecommendationsInFlight = false
+    private val catalogRecommendationsCache = LinkedHashMap<String, List<Product>>()
+    private var currentCatalogRecommendationKey: String = ALL_CATEGORY_CACHE_KEY
+    private var inFlightCatalogRecommendationKey: String? = null
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -191,6 +200,10 @@ class CatalogoViewModel(
     private val _initialAnnouncementsResolved = MutableStateFlow(!autoLoad)
     val initialAnnouncementsResolved: StateFlow<Boolean> = _initialAnnouncementsResolved.asStateFlow()
 
+    private val _initialHomeRecommendationsResolved = MutableStateFlow(!autoLoad)
+    val initialHomeRecommendationsResolved: StateFlow<Boolean> =
+        _initialHomeRecommendationsResolved.asStateFlow()
+
     init {
         viewModelScope.launch {
             debouncedSearchQuery.collect { query ->
@@ -215,6 +228,23 @@ class CatalogoViewModel(
         if (autoLoad) {
             refreshAnnouncements()
             loadCategoriesOnce()
+            loadHomeRecommendations()
+            loadCatalogRecommendations(category = null)
+        }
+    }
+
+    fun clearPersonalizationCaches(resetInitialResolution: Boolean = false) {
+        homeRecommendationsLoaded = false
+        homeRecommendationsInFlight = false
+        catalogRecommendationsCache.clear()
+        inFlightCatalogRecommendationKey = null
+        detailRecommendationsCache.clear()
+        inFlightDetailProductId = null
+        if (resetInitialResolution) {
+            _initialHomeRecommendationsResolved.value = false
+            _homeRecommendedProducts.value = emptyList()
+            _catalogRecommendedProducts.value = emptyList()
+            _recommendedProducts.value = emptyList()
         }
     }
 
@@ -229,10 +259,15 @@ class CatalogoViewModel(
         }
     }
 
-    fun refreshPersonalizedHomeFeed() = loadHomeRecommendations(refreshPagedFeed = true)
+    fun refreshPersonalizedHomeFeed() =
+        loadHomeRecommendations(refreshPagedFeed = false, forceRefresh = true)
 
     fun refreshPersonalizedCatalogFeed() =
-        loadCatalogRecommendations(_selectedCategory.value, refreshPagedCatalog = true)
+        loadCatalogRecommendations(
+            category = _selectedCategory.value,
+            refreshPagedCatalog = false,
+            forceRefresh = true
+        )
 
     fun refreshAnnouncements() {
         viewModelScope.launch {
@@ -286,8 +321,12 @@ class CatalogoViewModel(
 
     fun setCategory(category: String?) {
         val cleanCategory = category?.takeIf { it.isNotBlank() }
-        if (_selectedCategory.value == cleanCategory) return
+        if (_selectedCategory.value == cleanCategory) {
+            loadCatalogRecommendations(cleanCategory)
+            return
+        }
         _selectedCategory.value = cleanCategory
+        loadCatalogRecommendations(cleanCategory)
         if (cleanCategory != null) {
             viewModelScope.launch {
                 runCatching {
@@ -369,17 +408,24 @@ class CatalogoViewModel(
         }
     }
 
-    fun loadHomeRecommendations(refreshPagedFeed: Boolean = false) {
-        _homeRecommendedProducts.value = emptyList()
+    fun loadHomeRecommendations(
+        refreshPagedFeed: Boolean = false,
+        forceRefresh: Boolean = false
+    ) {
         if (refreshPagedFeed) {
             homePagingRefreshTrigger.value += 1L
         }
+        if (!forceRefresh && !refreshPagedFeed && (homeRecommendationsInFlight || homeRecommendationsLoaded)) {
+            return
+        }
         val request = ++homeRecommendationRequest
+        homeRecommendationsInFlight = true
         viewModelScope.launch {
             try {
                 val items = repository.getRecommendations(placement = "home", limit = 12)
                 if (request == homeRecommendationRequest) {
                     _homeRecommendedProducts.value = items
+                    homeRecommendationsLoaded = true
                     prepararAtribucionesRecomendadas(items, "home")
                 }
             } catch (e: CancellationException) {
@@ -390,8 +436,10 @@ class CatalogoViewModel(
                     "No se pudieron cargar las recomendaciones de Inicio desde el backend.",
                     e
                 )
+            } finally {
                 if (request == homeRecommendationRequest) {
-                    _homeRecommendedProducts.value = emptyList()
+                    homeRecommendationsInFlight = false
+                    _initialHomeRecommendationsResolved.value = true
                 }
             }
         }
@@ -442,23 +490,73 @@ class CatalogoViewModel(
         }
     }
 
+    private fun catalogCacheKey(category: String?): String =
+        category?.trim()?.takeIf { it.isNotBlank() } ?: ALL_CATEGORY_CACHE_KEY
+
+    private fun storeCatalogRecommendationCache(key: String, items: List<Product>) {
+        catalogRecommendationsCache.remove(key)
+        catalogRecommendationsCache[key] = items
+        if (catalogRecommendationsCache.size > MAX_CATALOG_RECOMMENDATION_CACHE) {
+            val oldestKey = catalogRecommendationsCache.keys.firstOrNull()
+            if (oldestKey != null) {
+                catalogRecommendationsCache.remove(oldestKey)
+            }
+        }
+    }
+
+    private fun storeDetailRecommendationCache(productId: String, items: List<Product>) {
+        detailRecommendationsCache[productId] = items
+        if (detailRecommendationsCache.size > MAX_DETAIL_RECOMMENDATION_CACHE) {
+            val oldestKey = detailRecommendationsCache.keys.firstOrNull()
+            if (oldestKey != null) {
+                detailRecommendationsCache.remove(oldestKey)
+            }
+        }
+    }
+
     fun loadCatalogRecommendations(
         category: String?,
-        refreshPagedCatalog: Boolean = false
+        refreshPagedCatalog: Boolean = false,
+        forceRefresh: Boolean = false
     ) {
-        _catalogRecommendedProducts.value = emptyList()
+        val cleanCategory = category?.trim()?.takeIf { it.isNotBlank() }
+        val cacheKey = catalogCacheKey(cleanCategory)
+        currentCatalogRecommendationKey = cacheKey
         if (refreshPagedCatalog) {
             catalogPagingRefreshTrigger.value += 1L
         }
+
+        val cached = catalogRecommendationsCache[cacheKey]
+        if (cached != null) {
+            _catalogRecommendedProducts.value = cached
+            if (!forceRefresh && !refreshPagedCatalog) {
+                return
+            }
+        } else {
+            if (!forceRefresh && !refreshPagedCatalog && inFlightCatalogRecommendationKey == cacheKey) {
+                return
+            }
+            if (cleanCategory != null) {
+                val categoryMatches = catalogRecommendationsCache[ALL_CATEGORY_CACHE_KEY]
+                    .orEmpty()
+                    .filter { it.productCategory() == cleanCategory }
+                if (categoryMatches.isNotEmpty()) {
+                    _catalogRecommendedProducts.value = categoryMatches
+                }
+            }
+        }
+
         val request = ++catalogRecommendationRequest
+        inFlightCatalogRecommendationKey = cacheKey
         viewModelScope.launch {
             try {
                 val items = repository.getRecommendations(
                     placement = "catalog",
-                    category = category,
+                    category = cleanCategory,
                     limit = 12
                 )
-                if (request == catalogRecommendationRequest) {
+                storeCatalogRecommendationCache(cacheKey, items)
+                if (request == catalogRecommendationRequest && currentCatalogRecommendationKey == cacheKey) {
                     _catalogRecommendedProducts.value = items
                     prepararAtribucionesRecomendadas(items, "catalog")
                 }
@@ -470,39 +568,64 @@ class CatalogoViewModel(
                     "No se pudieron cargar las recomendaciones del Catálogo desde el backend.",
                     e
                 )
+            } finally {
                 if (request == catalogRecommendationRequest) {
-                    _catalogRecommendedProducts.value = emptyList()
+                    inFlightCatalogRecommendationKey = null
                 }
             }
         }
     }
 
-    fun loadRecommendedProducts(productId: String) {
-        val isSameProduct = requestedRecommendationsFor == productId
-        requestedRecommendationsFor = productId
-        if (!isSameProduct || productId.isBlank()) {
+    fun loadRecommendedProducts(
+        productId: String,
+        forceRefresh: Boolean = false
+    ) {
+        val cleanId = productId.trim()
+        val isSameProduct = requestedRecommendationsFor == cleanId
+        requestedRecommendationsFor = cleanId
+        if (cleanId.isBlank()) {
             _recommendedProducts.value = emptyList()
+            inFlightDetailProductId = null
+            return
         }
-        if (productId.isBlank()) return
+
+        val cached = detailRecommendationsCache[cleanId]
+        if (cached != null) {
+            _recommendedProducts.value = cached
+            if (!forceRefresh) {
+                return
+            }
+        } else {
+            if (!forceRefresh && inFlightDetailProductId == cleanId) {
+                return
+            }
+            if (!isSameProduct) {
+                _recommendedProducts.value = emptyList()
+            }
+        }
+
+        inFlightDetailProductId = cleanId
         viewModelScope.launch {
             try {
-                val result = repository.getRecommendedProducts(productId)
-                    .filter { it.productId() != productId }
-                if (requestedRecommendationsFor == productId) {
+                val result = repository.getRecommendedProducts(cleanId)
+                    .filter { it.productId() != cleanId }
+                storeDetailRecommendationCache(cleanId, result)
+                if (requestedRecommendationsFor == cleanId) {
                     _recommendedProducts.value = result
                     prepararAtribucionesRecomendadas(result, "detail")
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (requestedRecommendationsFor == productId) {
-                    _recommendedProducts.value = emptyList()
-                }
                 MonitorErrores.registrarAdvertencia(
                     "EleganCatalog",
                     "No se pudieron cargar los productos recomendados desde el backend.",
                     e
                 )
+            } finally {
+                if (inFlightDetailProductId == cleanId) {
+                    inFlightDetailProductId = null
+                }
             }
         }
     }
@@ -511,6 +634,7 @@ class CatalogoViewModel(
         _selectedProduct.value = product
         val productId = product.productId()
         if (productId.isNotBlank()) {
+            loadRecommendedProducts(productId)
             viewModelScope.launch {
                 try {
                     val fresh = repository.getProductById(productId)
@@ -547,11 +671,16 @@ class CatalogoViewModel(
             onFound()
             return
         }
+        loadRecommendedProducts(cleanId)
         viewModelScope.launch {
             try {
                 val remoteProduct = repository.getProductById(cleanId)
                 if (remoteProduct != null) {
                     _selectedProduct.value = remoteProduct
+                    val resolvedId = remoteProduct.productId()
+                    if (resolvedId.isNotBlank() && resolvedId != cleanId) {
+                        loadRecommendedProducts(resolvedId)
+                    }
                     onFound()
                 } else {
                     onNotFound()
@@ -571,6 +700,14 @@ class CatalogoViewModel(
 
     fun clearSelection() {
         _selectedProduct.value = null
+        requestedRecommendationsFor = ""
+        inFlightDetailProductId = null
         _recommendedProducts.value = emptyList()
+    }
+
+    companion object {
+        private const val ALL_CATEGORY_CACHE_KEY = "__all__"
+        private const val MAX_CATALOG_RECOMMENDATION_CACHE = 30
+        private const val MAX_DETAIL_RECOMMENDATION_CACHE = 40
     }
 }

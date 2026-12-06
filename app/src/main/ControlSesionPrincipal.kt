@@ -106,6 +106,7 @@ fun MainApp(
                 currentUser = null
                 isGuest = false
                 isAppContentReady = false
+                catalogoViewModel.clearPersonalizationCaches(resetInitialResolution = true)
                 AlmacenPreferenciasUsuario.guardarModoInvitado(context, false)
             }
         }
@@ -160,6 +161,9 @@ fun MainApp(
                 onAuthSuccess = {
                     isGuest = false
                     isAppContentReady = false
+                    catalogoViewModel.clearPersonalizationCaches(resetInitialResolution = true)
+                    catalogoViewModel.loadHomeRecommendations(forceRefresh = true)
+                    catalogoViewModel.loadCatalogRecommendations(category = null, forceRefresh = true)
                     coroutineScope.launch {
                         AlmacenPreferenciasUsuario.guardarModoInvitado(context, false)
                         currentUser = MobileSession.userAsync(context)
@@ -168,6 +172,9 @@ fun MainApp(
                 onGuestContinue = {
                     isAppContentReady = false
                     isGuest = true
+                    catalogoViewModel.clearPersonalizationCaches(resetInitialResolution = true)
+                    catalogoViewModel.loadHomeRecommendations(forceRefresh = true)
+                    catalogoViewModel.loadCatalogRecommendations(category = null, forceRefresh = true)
                     coroutineScope.launch {
                         AlmacenPreferenciasUsuario.guardarModoInvitado(context, true)
                     }
@@ -192,6 +199,7 @@ fun MainApp(
                         }
                     },
                     onSignOut = {
+                        catalogoViewModel.clearPersonalizationCaches(resetInitialResolution = true)
                         if (isGuest) {
                             isGuest = false
                             isAppContentReady = false
@@ -210,6 +218,7 @@ fun MainApp(
                         }
                     },
                     onAccountDeleted = {
+                        catalogoViewModel.clearPersonalizationCaches(resetInitialResolution = true)
                         currentUser = null
                         isGuest = false
                         isAppContentReady = false
