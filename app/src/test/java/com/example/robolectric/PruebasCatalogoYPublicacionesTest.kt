@@ -33,6 +33,7 @@ import com.example.data.model.productPrice
 import com.example.data.model.productVideoUrl
 import com.example.data.repository.EleganRepository
 import com.example.data.repository.RepositorioCategorias
+import com.example.data.repository.RepositorioComentarios
 import com.example.data.repository.RepositorioEstadisticasPublicaciones
 import com.example.data.repository.RepositorioGuardadosYLikes
 import com.example.data.repository.extractAnnouncementsJson
@@ -1049,6 +1050,72 @@ class PruebasCatalogoYPublicacionesTest {
         assertEquals(2, videoItems.size)
         assertEquals("https://cdn.elegan.com/runway.mp4?token=signed123", videoItems[0].videoUrl)
         assertEquals("https://cdn.elegan.com/clip.mov?alt=media", videoItems[1].videoUrl)
+    }
+
+    @Test
+    fun `test guest can read public comments and sync count but cannot post comment`() = runBlocking {
+        val context = obtenerContextoPrueba()
+        val statsRepo = RepositorioEstadisticasPublicaciones()
+        var capturedAuthHeader: String? = "unexpected"
+        var postCalled = false
+        val fakeApi = object : StubEleganAuthApi() {
+            override suspend fun getPublicationComments(
+                authorization: String?,
+                productId: String
+            ): Map<String, Any?> {
+                capturedAuthHeader = authorization
+                return mapOf(
+                    "commentsCount" to 2,
+                    "items" to listOf(
+                        mapOf(
+                            "id" to "c_1",
+                            "productId" to productId,
+                            "userId" to "u_1",
+                            "displayName" to "Carlos",
+                            "text" to "Excelente tela"
+                        ),
+                        mapOf(
+                            "id" to "c_2",
+                            "productId" to productId,
+                            "userId" to "u_2",
+                            "displayName" to "Ana",
+                            "text" to "Muy elegante"
+                        )
+                    )
+                )
+            }
+
+            override suspend fun addPublicationComment(
+                authorization: String,
+                productId: String,
+                request: Map<String, Any?>
+            ): Map<String, Any?> {
+                postCalled = true
+                return emptyMap()
+            }
+        }
+
+        val repo = RepositorioComentarios(
+            appContext = context,
+            statsRepo = statsRepo,
+            apiProvider = { fakeApi },
+            tokenProvider = { null }
+        )
+
+        val comments = repo.refreshPublicationComments("prod_public_comments")
+        assertEquals(null, capturedAuthHeader)
+        assertEquals(2, comments.size)
+        assertEquals("Excelente tela", comments.first().text)
+        assertEquals(2L, statsRepo.statsFlow.first()["prod_public_comments"]?.commentsCount)
+
+        var blockedForGuest = false
+        try {
+            repo.addPublicationComment("prod_public_comments", "Invitado", "Quiero comentar")
+        } catch (_: Exception) {
+            blockedForGuest = true
+        }
+        assertTrue("Un invitado no debe poder publicar comentarios", blockedForGuest)
+        assertFalse("No debe llamar al endpoint POST si el usuario es invitado", postCalled)
     }
 }
 

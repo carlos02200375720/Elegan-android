@@ -17,21 +17,32 @@ import kotlinx.coroutines.withContext
 
 internal class RepositorioComentarios(
     private val appContext: Context,
-    private val statsRepo: RepositorioEstadisticasPublicaciones
+    private val statsRepo: RepositorioEstadisticasPublicaciones,
+    private val apiProvider: () -> com.example.data.remote.EleganAuthApi = { ApiAutenticacionMovil.service },
+    private val tokenProvider: (() -> String?)? = null
 ) {
     private val commentsCache = ConcurrentHashMap<String, MutableList<PublicationComment>>()
     private val commentsUpdated = MutableSharedFlow<String>(extraBufferCapacity = 32)
 
     private fun activeBackendToken(): String? {
-        return MobileSession.token(appContext)?.takeIf {
+        val raw = if (tokenProvider != null) {
+            tokenProvider.invoke()
+        } else {
+            MobileSession.token(appContext)
+        }
+        return raw?.takeIf {
             it.isNotBlank() && !it.startsWith("local_session_")
         }
     }
 
     fun observePublicationComments(productId: String): Flow<List<PublicationComment>> = flow {
         require(productId.isNotBlank())
-        refreshPublicationComments(productId)
         val list = commentsCache.computeIfAbsent(productId) { mutableListOf() }
+        val initialCached = synchronized(list) { list.toList() }
+        if (initialCached.isNotEmpty()) {
+            emit(initialCached)
+        }
+        refreshPublicationComments(productId)
         while (true) {
             emit(synchronized(list) { list.toList() })
             commentsUpdated.first { it == productId }
@@ -40,14 +51,14 @@ internal class RepositorioComentarios(
 
     suspend fun refreshPublicationComments(productId: String): List<PublicationComment> {
         require(productId.isNotBlank())
-        val token = activeBackendToken() ?: return cachedComments(productId)
+        val authHeader = activeBackendToken()?.let { "Bearer $it" }
         return safeApiCall(
             tag = "EleganComments",
             operation = "refreshPublicationComments",
             extras = mapOf("productId" to productId)
         ) {
-            val response = ApiAutenticacionMovil.service.getPublicationComments(
-                authorization = "Bearer $token",
+            val response = apiProvider().getPublicationComments(
+                authorization = authHeader,
                 productId = productId
             )
             val remoteComments = extractPublicationComments(response)
@@ -56,8 +67,10 @@ internal class RepositorioComentarios(
                 list.clear()
                 list.addAll(remoteComments)
             }
-            val count = (response["commentsCount"] as? Number)?.toLong()
-            if (count != null) statsRepo.updateCommentsCount(productId, count)
+            val count = parseCommentCount(response["commentsCount"])
+                ?: parseCommentCount(response["comments_count"])
+                ?: remoteComments.size.toLong()
+            statsRepo.updateCommentsCount(productId, count)
             commentsUpdated.tryEmit(productId)
             remoteComments
         }.getOrElse { cachedComments(productId) }
@@ -76,7 +89,7 @@ internal class RepositorioComentarios(
                 operation = "addPublicationComment",
                 extras = mapOf("productId" to productId)
             ) {
-                val response = ApiAutenticacionMovil.service.addPublicationComment(
+                val response = apiProvider().addPublicationComment(
                     authorization = "Bearer $token",
                     productId = productId,
                     request = mapOf("text" to clean)
@@ -93,7 +106,8 @@ internal class RepositorioComentarios(
                     )
 
                 appendComment(savedComment)
-                val count = (response["commentsCount"] as? Number)?.toLong()
+                val count = parseCommentCount(response["commentsCount"])
+                    ?: parseCommentCount(response["comments_count"])
                 if (count != null) statsRepo.updateCommentsCount(productId, count)
                 else statsRepo.incrementComments(productId)
             }.getOrThrow()
@@ -112,7 +126,7 @@ internal class RepositorioComentarios(
             operation = "reportComment",
             extras = mapOf("commentId" to cleanCommentId)
         ) {
-            ApiAutenticacionMovil.service.reportComment(
+            apiProvider().reportComment(
                 authorization = "Bearer $token",
                 commentId = cleanCommentId,
                 request = mapOf("reason" to reason.trim().ifBlank { "Contenido inapropiado" })
@@ -130,7 +144,7 @@ internal class RepositorioComentarios(
             operation = "blockUser",
             extras = mapOf("targetUserId" to cleanUserId)
         ) {
-            ApiAutenticacionMovil.service.blockUser(
+            apiProvider().blockUser(
                 authorization = "Bearer $token",
                 userId = cleanUserId
             )
@@ -156,6 +170,12 @@ internal class RepositorioComentarios(
         val list = commentsCache[productId] ?: return emptyList()
         return synchronized(list) { list.toList() }
     }
+}
+
+private fun parseCommentCount(raw: Any?): Long? = when (raw) {
+    is Number -> raw.toLong().coerceAtLeast(0L)
+    is String -> raw.trim().toLongOrNull()?.coerceAtLeast(0L)
+    else -> null
 }
 
 internal fun extractPublicationComments(response: Map<String, Any?>): List<PublicationComment> {

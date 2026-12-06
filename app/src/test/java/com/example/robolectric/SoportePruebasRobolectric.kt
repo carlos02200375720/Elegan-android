@@ -147,7 +147,7 @@ internal open class BaseFakeEleganAuthApi : EleganAuthApi {
     override suspend fun getLegalDocuments(): Map<String, Any?> = emptyMap()
     override suspend fun reportComment(authorization: String, commentId: String, request: Map<String, Any?>): Map<String, Any?> = emptyMap()
     override suspend fun blockUser(authorization: String, userId: String): Map<String, Any?> = emptyMap()
-    override suspend fun getPublicationComments(authorization: String, productId: String): Map<String, Any?> = emptyMap()
+    override suspend fun getPublicationComments(authorization: String?, productId: String): Map<String, Any?> = emptyMap()
     override suspend fun addPublicationComment(authorization: String, productId: String, request: Map<String, Any?>): Map<String, Any?> = emptyMap()
     override suspend fun profile(authorization: String): PerfilRespuesta = throw UnsupportedOperationException()
     override suspend fun updateProfile(authorization: String, request: PerfilActualizarRequest): PerfilActualizadoRespuesta = throw UnsupportedOperationException()

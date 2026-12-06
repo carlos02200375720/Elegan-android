@@ -255,7 +255,7 @@ internal interface EleganAuthApi {
 
     @GET("api/movil/comments/{product_id}")
     suspend fun getPublicationComments(
-        @Header("Authorization") authorization: String,
+        @Header("Authorization") authorization: String?,
         @Path("product_id") productId: String
     ): Map<String, Any?>
 

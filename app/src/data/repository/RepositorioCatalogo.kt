@@ -143,7 +143,8 @@ internal class RepositorioCatalogo(
                     },
                     category = cleanCategory,
                     query = cleanQuery,
-                    inStockOnly = true
+                    inStockOnly = true,
+                    onPageLoaded = ::registrarPaginaEnCacheAcotada
                 )
             }
         ).flow
