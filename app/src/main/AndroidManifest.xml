@@ -49,7 +49,11 @@
                 android:value="androidx.startup"
                 tools:node="remove" />
             <!-- SentryInitializer, BaseDatosLocalInitializer y ColaEventosAprendizajeInitializer se inicializan
-                 de forma diferida tras el primer frame mediante AppInitializer.initializeComponent(...) -->
+                 de forma diferida tras el primer frame mediante AppInitializer.initializeComponent(...).
+                 Esta entrada impide el autodescubrimiento automático de la cola; su ejecución sigue siendo manual. -->
+            <meta-data
+                android:name="com.example.startup.ColaEventosAprendizajeInitializer"
+                tools:node="remove" />
         </provider>
 
         <receiver
