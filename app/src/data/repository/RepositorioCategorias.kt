@@ -158,6 +158,11 @@ private fun parseCategoryMap(map: Map<*, *>, fallbackIndex: Int): CategoryItem? 
         keys = arrayOf("sortOrder", "sort_order", "order", "position"),
         fallback = fallbackIndex
     )
+    val productCount = when (val rawCount = map["productCount"] ?: map["product_count"]) {
+        is Number -> rawCount.toLong().coerceAtLeast(0L)
+        is String -> rawCount.trim().toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+        else -> 0L
+    }
 
     return CategoryItem(
         id = rawId,
@@ -165,7 +170,8 @@ private fun parseCategoryMap(map: Map<*, *>, fallbackIndex: Int): CategoryItem? 
         subtitle = subtitle,
         imageUrl = imageUrl,
         iconName = iconName,
-        sortOrder = sortOrder
+        sortOrder = sortOrder,
+        productCount = productCount
     )
 }
 
