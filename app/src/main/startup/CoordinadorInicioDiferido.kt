@@ -53,14 +53,14 @@ object CoordinadorInicioDiferido {
     }
 
     /**
-     * Ejecuta de forma segura e idempotente la cadena diferida en App Startup:
-     * `ClienteHttpInitializer -> SentryInitializer -> BaseDatosLocalInitializer -> ColaEventosAprendizajeInitializer`.
+     * Inicializa Room y Sentry mediante App Startup y luego programa manualmente
+     * la cola de eventos de aprendizaje.
      */
     fun inicializarComponentesDiferidosAhora(context: Context): EstadoBaseDatosLocal {
         val appContext = context.applicationContext
         val appInitializer = AppInitializer.getInstance(appContext)
         val resultado = appInitializer.initializeComponent(BaseDatosLocalInitializer::class.java)
-        appInitializer.initializeComponent(ColaEventosAprendizajeInitializer::class.java)
+        ColaEventosAprendizajeInitializer.inicializar(appContext)
         completado.set(true)
         return resultado
     }
