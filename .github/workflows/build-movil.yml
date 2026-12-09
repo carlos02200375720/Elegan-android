@@ -5,7 +5,7 @@ on:
     inputs:
       version_code:
         description: "Código de versión entero para Google Play (opcional; por defecto usa github.run_number)"
-        required: false
+        required: true
         type: string
       version_name:
         description: "Nombre de versión visible, ej. 1.2.0 (opcional; por defecto 1.0.<run_number>)"
@@ -135,6 +135,9 @@ jobs:
             echo "available=false" >> "$GITHUB_OUTPUT"
             if [ "${{ github.event_name }}" = "pull_request" ]; then
               echo "Validación de Pull Request: se compilará el APK debug sin firma de publicación."
+            elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "::error::Faltan secretos de firma. Configura ANDROID_KEYSTORE_BASE64, ANDROID_STORE_PASSWORD y ANDROID_KEY_PASSWORD antes de solicitar un AAB de publicación."
+              exit 1
             else
               echo "::warning::No se configuró la firma Android. Se generará el APK de prueba; el AAB firmado y el mapping.txt de release se omitirán."
             fi
@@ -181,6 +184,23 @@ jobs:
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: gradle --no-daemon :app:bundleRelease
 
+      - name: Verificar firma del AAB y certificado de publicación
+        if: steps.signing.outputs.available == 'true'
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/upload-key.jks
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAB="$(find app/build/outputs/bundle/release -maxdepth 1 -name '*.aab' -print -quit)"
+          test -n "$AAB" || { echo "::error::No se encontró el AAB de release."; exit 1; }
+          jarsigner -verify -verbose -certs "$AAB" >/dev/null
+          KEY_CERT="$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias upload | awk -F': ' '/SHA256:/{gsub(/:/,"",$2); print toupper($2); exit}')"
+          AAB_CERT="$(keytool -printcert -jarfile "$AAB" | awk -F': ' '/SHA256:/{gsub(/:/,"",$2); print toupper($2); exit}')"
+          test -n "$KEY_CERT" && test -n "$AAB_CERT" || { echo "::error::No se pudo obtener la huella SHA-256 del certificado."; exit 1; }
+          test "$KEY_CERT" = "$AAB_CERT" || { echo "::error::El certificado del AAB no coincide con la clave upload configurada."; exit 1; }
+          echo "AAB firmado correctamente. La huella SHA-256 coincide con el certificado del alias upload."
+      
       - name: Publicar AAB para Google Play Store
         if: steps.signing.outputs.available == 'true'
         uses: actions/upload-artifact@v4
