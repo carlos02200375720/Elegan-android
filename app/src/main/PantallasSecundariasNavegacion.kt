@@ -61,7 +61,8 @@ internal fun NavGraphBuilder.registrarRutasSecundarias(
         val totalCartCount = remember(cartItems) { cartItems.sumOf { it.quantity } }
 
         LaunchedEffect(Unit) {
-            catalogoViewModel.loadCategoriesOnce()
+            // Actualiza los contadores desde el backend cada vez que se abre el menú.
+            catalogoViewModel.refreshCategories()
         }
 
         Box(
