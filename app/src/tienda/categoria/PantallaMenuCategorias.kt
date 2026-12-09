@@ -51,9 +51,6 @@ fun CategoriaScreen(
 
     var activeLegalDoc by remember { mutableStateOf<LegalDocType?>(null) }
     var showDeleteAccountDialog by remember { mutableStateOf(false) }
-    val productCountByCategory = remember(products) {
-        products.groupingBy { it.productCategory() }.eachCount()
-    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -111,10 +108,9 @@ fun CategoriaScreen(
                     }
                 } else {
                     itemsIndexed(categories, key = { _, item -> item.id }) { index, catItem ->
-                        val count = productCountByCategory[catItem.id] ?: 0
                         TarjetaCategoriaMenu(
                             catItem = catItem,
-                            productCount = count,
+                            productCount = catItem.productCount.toInt().coerceAtMost(Int.MAX_VALUE),
                             isCompact = isCompact,
                             onClick = { onCategorySelected(catItem.id) }
                         )
