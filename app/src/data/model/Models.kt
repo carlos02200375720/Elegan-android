@@ -547,7 +547,8 @@ data class CategoryItem(
     val subtitle: String = "",
     val imageUrl: String = "",
     val iconName: String = "",
-    val sortOrder: Int = Int.MAX_VALUE
+    val sortOrder: Int = Int.MAX_VALUE,
+    val productCount: Long = 0L
 )
 
 @Immutable
